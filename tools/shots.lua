@@ -7,6 +7,7 @@ local input = require("src.sim.input")
 local RIGHT = input.mask({ "right" })
 local LEFT = input.mask({ "left" })
 local UP = input.mask({ "up" })
+local DOWN = input.mask({ "down" })
 
 -- hold a direction from tick 1 to the end of the scenario
 local function run_dir(mask, ticks)
@@ -26,5 +27,15 @@ return {
   { name = "window_2x", w = 512, h = 480, ticks = 1, events = {} },
   { name = "window_letterbox", w = 1024, h = 768, ticks = 160, events = run_dir(RIGHT, 160) },
   { name = "window_wide", w = 1280, h = 720, ticks = 1, events = {} },
-  { name = "stands", w = 768, h = 720, ticks = 200, events = run_dir(UP, 200) },
+  -- far touchline: vertical scroll up exposes the grass runoff (default, faithful)
+  { name = "far_touchline", w = 768, h = 720, ticks = 200, events = run_dir(UP, 200) },
+  -- near touchline: vertical scroll down to the near boundary
+  { name = "near_touchline", w = 768, h = 720, ticks = 200, events = run_dir(DOWN, 200) },
+  -- pause during active horizontal scrolling (F-03 presentation stability)
+  { name = "pause_scroll", w = 768, h = 720, ticks = 120, events = {
+    { tick = 1, player = 1, mask = RIGHT },
+    { tick = 100, player = 1, mask = input.mask({ "right", "start" }) },
+    { tick = 101, player = 1, mask = RIGHT },
+    { tick = 120, player = 1, mask = 0 },
+  } },
 }

@@ -256,3 +256,23 @@ perspective lean, grid-net goals, ≈16×24 SD sprites) is **DOCUMENTED screensh
 from S1 gallery stills via `tools/measure_pitch.py`; it is NOT VERIFIED (no emulator run).
 All dynamic constants (pitch length, dead zone, scroll speed, vertical range) remain
 UNKNOWN/ESTIMATED pending measurement queue #1. No parity is claimed.
+
+**G2 review remediation (2026-12-13, PR #3):** independent review returned CHANGES REQUESTED;
+the following visual corrections were made within G2 scope (no G3 work):
+- **F-01** goal cages rebuilt with height/depth, posts, crossbar divider, double white frame +
+  dark outline and fine grid net (DOCUMENTED character, S21 frames 02/05/06); camera horizontal
+  endpoint clamps now derived from **projected** goal geometry so goals are not clipped. New
+  framing/projection/occlusion regression tests. `g2-scroll` golden hash regenerated
+  (921a6ce0 → 70d1abed) because the clamp legitimately changed; g1 hashes unchanged.
+- **F-02** penalty D moved to the **outer box edge**, bulging away from the goal (S21 03/05/06);
+  radius provisional (28). Corner arcs not evidenced → not added.
+- **F-03** pause presentation made completely stationary (constant render alpha while paused);
+  regression test pauses mid-scroll and checks presentation across render updates.
+- **F-04** partially visible scrolling grass stripes now rendered; world-space continuity kept;
+  targeted regression test.
+- **F-05** representative static player sprite redrawn (larger expressive head, compact muscular
+  body, separated limbs, shading, strong outline, ground contact). Directional/animation = G3/G19.
+- **Visual direction** default stadium corrected to **grass runoff** (stands/crowd kept only as an
+  optional non-reference `SHOW_STANDS` variant, default off). Striped grass + black HUD retained.
+All corrections remain DOCUMENTED-character / ESTIMATED-quantities; **no parity is claimed and
+nothing is VERIFIED** (no emulator run). Evidence: `docs/evidence/g2/` (regenerated renders).

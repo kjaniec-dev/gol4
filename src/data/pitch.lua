@@ -25,10 +25,14 @@ pitch.HUD_H = 52
 -- (reference frames show the far touchline sometimes above the screen top).
 pitch.WORLD_LEN = 512
 pitch.WORLD_WID = 224
--- PROVISIONAL (ESTIMATED, owner visual direction): stands/crowd band above the
--- far touchline. Reference frames show grass runoff there; stands are an
--- original-style interpretation requested for G2, flagged for parity review.
-pitch.STAND_DEPTH = 40
+-- PROVISIONAL (ESTIMATED): grass runoff depth above the far touchline (world
+-- y < 0). Reference frames show striped grass runoff there, NOT stands. The
+-- stands/crowd band was an early visual suggestion without reference evidence;
+-- it is retained only as an optional presentation variant (SHOW_STANDS).
+pitch.RUNOFF_DEPTH = 40
+-- Optional presentation variant (default off = faithful grass runoff). Turning
+-- this on draws the invented stands/crowd band; it is NOT reference-evidenced.
+pitch.SHOW_STANDS = false
 
 -- Goal lines / playable boundary.
 -- PROVISIONAL (ESTIMATED): runoff behind each goal line for the net structure.
@@ -47,14 +51,35 @@ pitch.CIRCLE_R = 24
 pitch.PEN_DEPTH = 96
 pitch.PEN_WID = 144
 pitch.PEN_SPOT = 48
-pitch.ARC_R = 24
+-- Penalty arc (D): DOCUMENTED character (S21 frames 03/05/06) = a bulge on the
+-- OUTER edge of the penalty box, centred on the box edge at pitch centre-line,
+-- protruding away from the goal. Radius is PROVISIONAL (ESTIMATED ~28px from
+-- stills); the arc is drawn as the half of the circle outside the box.
+pitch.ARC_R = 28
 pitch.GOAL_AREA_DEPTH = 32
 pitch.GOAL_AREA_WID = 72
--- Goal mouth / net.
+-- Goal mouth / net cage.
 -- PROVISIONAL (ESTIMATED): reference nets span roughly half the visible pitch
--- width (exaggerated Kunio-style goals, not real-world proportions).
+-- width (exaggerated Kunio-style goals, not real-world proportions). The cage
+-- has real height/depth: a fine grid net, a double white frame with a dark
+-- outline, and a crossbar divider splitting a back (upper) panel from a near
+-- (lower) panel that is offset outward to suggest depth (S21 frames 02/05/06).
 pitch.GOAL_MOUTH = 96
 pitch.NET_DEPTH = 24
+-- Crossbar divider position as a fraction of the mouth height (back panel is
+-- the taller upper part). PROVISIONAL (ESTIMATED from stills).
+pitch.GOAL_BAR_FRAC = 0.55
+-- Near (lower) panel outward offset and extra outer width (depth suggestion).
+-- PROVISIONAL (ESTIMATED).
+pitch.GOAL_LOWER_OFF = 4
+pitch.GOAL_LOWER_EXTRA = 6
+-- Outermost cage extent beyond the net back line, used for endpoint framing so
+-- the whole goal structure stays on screen at the camera limits (F-01).
+-- PROVISIONAL (ESTIMATED): covers lower-panel offset + frame thickness.
+pitch.GOAL_FRAME_PAD = 12
+-- Grass margin kept outside the projected goal at the camera endpoint.
+-- PROVISIONAL (ESTIMATED).
+pitch.CAM_FRAME_MARGIN = 6
 
 -- Camera.
 -- PROVISIONAL (ESTIMATED): dead zone + max scroll speed pending measurement

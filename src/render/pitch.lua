@@ -1,7 +1,10 @@
--- Pitch / stadium renderer (G2). Original procedural pixel art: striped grass,
--- perspective markings, grid-net goals, stands and crowd. Render-only: reads
--- sim state (players + camera), never writes it. All drawing happens in the
--- 256x240 canvas coordinate space (screen.lua guarantees integer pixels).
+-- Pitch / stadium renderer (G2). Original procedural pixel art: striped grass
+-- with grass runoff beyond the touchlines, perspective markings, and tall
+-- grid-net goal cages with posts, crossbar, double frame and dark outline.
+-- Render-only: reads sim state (players + camera), never writes it. All drawing
+-- happens in the 256x240 canvas coordinate space (screen.lua guarantees integer
+-- pixels). Goal structure / markings character is DOCUMENTED from S21 stills;
+-- all quantitative geometry stays PROVISIONAL (src/data/pitch.lua).
 
 local fx = require("src.sim.fixed")
 local pitch = require("src.data.pitch")
@@ -12,6 +15,9 @@ local pr = {}
 local GRASS_A = { 0.20, 0.72, 0.20 }
 local GRASS_B = { 0.10, 0.55, 0.28 }
 local LINE = { 1, 1, 1 }
+local OUTLINE = { 0.05, 0.05, 0.08 }
+local NET = { 1, 1, 1 }
+-- Optional (non-reference) stands variant colours.
 local STAND = { 0.16, 0.16, 0.22 }
 local STAND_STEP = { 0.24, 0.24, 0.32 }
 local CROWD = {
@@ -22,6 +28,8 @@ local CROWD = {
 local stripe -- 258x8 checker band image (alternate mowing stripe)
 
 function pr.init()
+  -- Crisp aliased lines for pixel-art presentation.
+  love.graphics.setLineStyle("rough")
   -- Build the dithered mowing band once: 50% checker of GRASS_B over transparent.
   local w = pitch.VIEW_W + 2
   local data = love.image.newImageData(w, pitch.STRIPE_H)
@@ -77,40 +85,56 @@ local function arc(cx, cy, r, a0, a1, cam, w)
   love.graphics.line(pts)
 end
 
+-- Pure stripe-visibility (F-04): world-anchored 8px mowing bands that overlap
+-- the playfield, INCLUDING a band whose start row is negative but whose body is
+-- still partially visible at the top. Keeps world-space continuity while
+-- scrolling. Headless-testable (no love).
+function pr.visible_stripes(camy)
+  local out = {}
+  local first = math.floor(camy / pitch.STRIPE_H) * pitch.STRIPE_H
+  for wy = first - pitch.STRIPE_H, camy + pitch.VIEW_H, pitch.STRIPE_H do
+    local sy = wy - camy
+    if sy < pitch.VIEW_H and sy + pitch.STRIPE_H > 0
+      and (wy / pitch.STRIPE_H) % 2 == 1 then
+      out[#out + 1] = { wy = wy, sy = sy }
+    end
+  end
+  return out
+end
+
 function pr.draw_ground(cam)
   local camx = geom.pixel(cam.x)
   local camy = geom.pixel(cam.y)
-  -- grass base over the whole playfield
+  -- grass base over the whole playfield (extends into the runoff beyond lines)
   love.graphics.setColor(GRASS_A[1], GRASS_A[2], GRASS_A[3], 1)
   love.graphics.rectangle("fill", 0, 0, pitch.VIEW_W, pitch.VIEW_H)
-  -- mowing bands: world-horizontal 8px stripes; dither phase scrolls with cam
+  -- mowing bands: world-horizontal 8px stripes; dither phase scrolls with cam.
+  -- Partially visible top stripes are drawn (negative sy clips to the canvas).
   love.graphics.setColor(1, 1, 1, 1)
-  local first = math.floor(camy / pitch.STRIPE_H) * pitch.STRIPE_H
-  for wy = first, camy + pitch.VIEW_H, pitch.STRIPE_H do
-    local sy = wy - camy
-    if sy >= 0 and sy < pitch.VIEW_H and (wy / pitch.STRIPE_H) % 2 == 1 then
-      love.graphics.draw(stripe, -(camx % 2), sy)
-    end
+  for _, b in ipairs(pr.visible_stripes(camy)) do
+    love.graphics.draw(stripe, -(camx % 2), b.sy)
   end
-  -- stands / crowd above the far touchline (world y < 0)
-  local top = -camy -- screen row of world y=0
-  if top > 0 then
-    local h = math.min(top, pitch.VIEW_H)
-    love.graphics.setColor(STAND[1], STAND[2], STAND[3], 1)
-    love.graphics.rectangle("fill", 0, 0, pitch.VIEW_W, h)
-    love.graphics.setColor(STAND_STEP[1], STAND_STEP[2], STAND_STEP[3], 1)
-    for y = 0, h - 1, 6 do
-      love.graphics.rectangle("fill", 0, y, pitch.VIEW_W, 2)
-    end
-    -- deterministic crowd dots (render-only pattern of world x)
-    for y = 2, h - 3, 6 do
-      for x = 0, pitch.VIEW_W - 1, 4 do
-        local wx = x + camx
-        local k = (wx * 7 + y * 13) % 11
-        if k < 6 then
-          local c = CROWD[(wx + y) % #CROWD + 1]
-          love.graphics.setColor(c[1], c[2], c[3], 1)
-          love.graphics.rectangle("fill", x, y, 2, 3)
+  -- Optional, NON-reference stands/crowd variant above the far touchline.
+  -- Default (faithful) presentation is plain grass runoff, handled above.
+  if pitch.SHOW_STANDS then
+    local top = -camy -- screen row of world y=0
+    if top > 0 then
+      local h = math.min(top, pitch.VIEW_H)
+      love.graphics.setColor(STAND[1], STAND[2], STAND[3], 1)
+      love.graphics.rectangle("fill", 0, 0, pitch.VIEW_W, h)
+      love.graphics.setColor(STAND_STEP[1], STAND_STEP[2], STAND_STEP[3], 1)
+      for y = 0, h - 1, 6 do
+        love.graphics.rectangle("fill", 0, y, pitch.VIEW_W, 2)
+      end
+      for y = 2, h - 3, 6 do
+        for x = 0, pitch.VIEW_W - 1, 4 do
+          local wx = x + camx
+          local k = (wx * 7 + y * 13) % 11
+          if k < 6 then
+            local c = CROWD[(wx + y) % #CROWD + 1]
+            love.graphics.setColor(c[1], c[2], c[3], 1)
+            love.graphics.rectangle("fill", x, y, 2, 3)
+          end
         end
       end
     end
@@ -145,43 +169,88 @@ function pr.draw_markings(cam)
     vline(sx, sy0, sy1, cam)
     hline(sy0, gx, sx, cam)
     hline(sy1, gx, sx, cam)
-    -- penalty spot + arc (D) outside the box
+    -- penalty spot inside the box
     local spotx = gx + dir * pitch.PEN_SPOT
     local cx, cy = px(spotx, pitch.CENTER_Y, cam)
     love.graphics.rectangle("fill", cx - 1, cy - 1, 3, 3)
-    local a0 = side < 0 and -math.pi / 3 or math.pi - math.pi / 3
-    local a1 = side < 0 and math.pi / 3 or math.pi + math.pi / 3
-    arc(spotx, pitch.CENTER_Y, pitch.ARC_R, a0, a1, cam)
+    -- penalty arc (D): the half of the circle centred on the box edge that lies
+    -- OUTSIDE the box, bulging away from the goal (F-02, S21 character).
+    local a0, a1
+    if side < 0 then
+      a0, a1 = math.pi / 2, 3 * math.pi / 2 -- bulge left (away from left goal)
+    else
+      a0, a1 = -math.pi / 2, math.pi / 2 -- bulge right (away from right goal)
+    end
+    arc(bx, pitch.CENTER_Y, pitch.ARC_R, a0, a1, cam)
   end
 end
 
--- Goal net + frame. back = grid/net (layer 0); front = goal-line frame (layer 2).
+-- One net-cage panel: fine grid net + double white frame with a dark outline.
+-- xa/xb are world x (either order), ya/yb world y. Render-only.
+local function net_panel(cam, xa, xb, ya, yb)
+  local x0, x1 = math.min(xa, xb), math.max(xa, xb)
+  -- grid net (1px white, ~4px cells), clipped to the panel by construction
+  love.graphics.setColor(NET[1], NET[2], NET[3], 0.9)
+  for wx = x0, x1, 4 do
+    vline(wx, ya, yb, cam, 1)
+  end
+  for wy = ya, yb, 4 do
+    hline(wy, x0, x1, cam, 1)
+  end
+  -- projected corner ring for the frame (capture each px explicitly: only the
+  -- last call in a table constructor expands to multiple values)
+  local ax, ay = px(x0, ya, cam)
+  local bx, by = px(x1, ya, cam)
+  local cx, cy = px(x1, yb, cam)
+  local dx, dy = px(x0, yb, cam)
+  -- dark outline halo, then white frame, then an inner white line (double frame)
+  love.graphics.setColor(OUTLINE[1], OUTLINE[2], OUTLINE[3], 1)
+  love.graphics.setLineWidth(4)
+  love.graphics.line(ax, ay, bx, by, cx, cy, dx, dy, ax, ay)
+  love.graphics.setColor(LINE[1], LINE[2], LINE[3], 1)
+  love.graphics.setLineWidth(2)
+  love.graphics.line(ax, ay, bx, by, cx, cy, dx, dy, ax, ay)
+  local e, f = px(x0 + 3, ya + 3, cam)
+  local g, h = px(x1 - 3, ya + 3, cam)
+  local k, l = px(x1 - 3, yb - 3, cam)
+  local m, n = px(x0 + 3, yb - 3, cam)
+  love.graphics.setLineWidth(1)
+  love.graphics.line(e, f, g, h, k, l, m, n, e, f)
+end
+
+-- Goal cage + frame. back = net panels + crossbar (layer 0, behind players in
+-- the mouth); front = goal-line posts (layer 2, occludes players inside goal).
 function pr.draw_goal(cam, side, pass)
   local gx = side == "L" and pitch.GOAL_L_X or pitch.GOAL_R_X
   local out = side == "L" and -1 or 1
   local y0 = pitch.CENTER_Y - pitch.GOAL_MOUTH / 2
   local y1 = pitch.CENTER_Y + pitch.GOAL_MOUTH / 2
-  local nx = gx + out * pitch.NET_DEPTH
+  local ybar = y0 + pitch.GOAL_MOUTH * pitch.GOAL_BAR_FRAC
+  local back = gx + out * pitch.NET_DEPTH
+  -- near (lower) panel is offset outward and wider to suggest depth
+  local lx0 = gx + out * pitch.GOAL_LOWER_OFF
+  local lx1 = back + out * (pitch.GOAL_LOWER_OFF + pitch.GOAL_LOWER_EXTRA)
   if pass == "back" then
-    -- net grid: verticals every 4 world px, horizontals every 8
-    love.graphics.setColor(1, 1, 1, 0.85)
-    for wx = math.min(gx, nx), math.max(gx, nx), 4 do
-      vline(wx, y0, y1, cam, 1)
-    end
-    for wy = y0, y1, 8 do
-      hline(wy, gx, nx, cam, 1)
-    end
-    -- outer frame
-    love.graphics.setColor(1, 1, 1, 1)
-    vline(nx, y0, y1, cam, 2)
-    hline(y0, gx, nx, cam, 2)
-    hline(y1, gx, nx, cam, 2)
+    net_panel(cam, gx, back, y0, ybar)          -- back (upper) panel
+    net_panel(cam, lx0, lx1, ybar, y1)          -- near (lower) panel
+    -- crossbar divider: dark outline + thick white bar across the cage
+    local bx0, bx1 = gx, back + out * (pitch.GOAL_LOWER_OFF + pitch.GOAL_LOWER_EXTRA)
+    love.graphics.setColor(OUTLINE[1], OUTLINE[2], OUTLINE[3], 1)
+    hline(ybar, math.min(bx0, bx1), math.max(bx0, bx1), cam, 5)
+    love.graphics.setColor(LINE[1], LINE[2], LINE[3], 1)
+    hline(ybar, math.min(bx0, bx1), math.max(bx0, bx1), cam, 3)
   else
-    -- goal-line mouth frame (posts): occludes players inside the goal
-    love.graphics.setColor(1, 1, 1, 1)
+    -- goal-line mouth posts: dark outline + white post, occludes players inside
+    love.graphics.setColor(OUTLINE[1], OUTLINE[2], OUTLINE[3], 1)
+    vline(gx, y0, y1, cam, 5)
+    love.graphics.setColor(LINE[1], LINE[2], LINE[3], 1)
     vline(gx, y0, y1, cam, 3)
     local x0, sy0 = px(gx, y0, cam)
     local x1, sy1 = px(gx, y1, cam)
+    love.graphics.setColor(OUTLINE[1], OUTLINE[2], OUTLINE[3], 1)
+    love.graphics.rectangle("fill", x0 - 3, sy0 - 3, 7, 7)
+    love.graphics.rectangle("fill", x1 - 3, sy1 - 3, 7, 7)
+    love.graphics.setColor(LINE[1], LINE[2], LINE[3], 1)
     love.graphics.rectangle("fill", x0 - 2, sy0 - 2, 5, 5)
     love.graphics.rectangle("fill", x1 - 2, sy1 - 2, 5, 5)
   end

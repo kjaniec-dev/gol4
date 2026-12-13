@@ -35,11 +35,35 @@ local function interp(prev, cur, alpha)
   return prev + (cur - prev) * alpha
 end
 
-local function draw_player(p, cam, alpha)
+-- Presentation alpha (F-03). While paused the sim freezes px/x at distinct
+-- values, so a changing render alpha would keep drifting the presentation
+-- between them. Force a constant alpha (show the current state) so camera and
+-- players are completely stationary while paused. Pure / headless-testable.
+function draw.effective_alpha(world, alpha)
+  if world.paused then return 1 end
+  return alpha
+end
+
+-- Integer-pixel interpolated camera (render-only; sim camera is authoritative).
+-- Pure / headless-testable.
+function draw.presented_cam(world, alpha)
+  local a = draw.effective_alpha(world, alpha)
+  return {
+    x = geom.pixel(interp(world.cam.px, world.cam.x, a)) * 256,
+    y = geom.pixel(interp(world.cam.py, world.cam.y, a)) * 256,
+  }
+end
+
+-- Integer-pixel presented player position (render-only). Pure / testable.
+function draw.player_screen_pos(p, cam, alpha)
   local wx = interp(p.px, p.x, alpha)
   local wy = interp(p.py, p.y, alpha)
   local sx, sy = geom.project(wx, wy, cam)
-  local x, y = geom.pixel(sx), geom.pixel(sy)
+  return geom.pixel(sx), geom.pixel(sy)
+end
+
+local function draw_player(p, cam, alpha)
+  local x, y = draw.player_screen_pos(p, cam, alpha)
   -- basic ground shadow
   love.graphics.setColor(0, 0, 0, 0.28)
   love.graphics.ellipse("fill", x, y, 7, 3)
@@ -71,11 +95,9 @@ local function draw_hud(world, cam)
 end
 
 function draw.match(world, alpha)
-  -- integer-pixel interpolated camera (render-only; sim camera is authoritative)
-  local cam = {
-    x = geom.pixel(interp(world.cam.px, world.cam.x, alpha)) * 256,
-    y = geom.pixel(interp(world.cam.py, world.cam.y, alpha)) * 256,
-  }
+  -- Pause-stable presentation alpha (F-03): constant while paused.
+  local a = draw.effective_alpha(world, alpha)
+  local cam = draw.presented_cam(world, alpha)
   pr.draw_ground(cam)
   pr.draw_markings(cam)
   for _, e in ipairs(depth.build(world)) do
@@ -84,7 +106,7 @@ function draw.match(world, alpha)
     elseif e.kind == "goal_frame" then
       pr.draw_goal(cam, e.side, "front")
     else
-      draw_player(world.players[e.id], cam, alpha)
+      draw_player(world.players[e.id], cam, a)
     end
   end
   draw_hud(world, cam)

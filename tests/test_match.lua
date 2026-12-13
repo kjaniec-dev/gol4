@@ -23,6 +23,7 @@ local function make_stub(joysticks)
       ellipse = function() end,
       draw = function() end,
       setLineWidth = function() end,
+      setLineStyle = function() end,
       print = function() end,
       printf = function() end,
       newImage = function() return { setFilter = function() end } end,

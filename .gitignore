@@ -23,3 +23,6 @@ assets_dump/
 reference_assets/
 reference_dumps/
 tools/measurements/raw/
+# Python bytecode cache (measurement tooling)
+__pycache__/
+*.pyc
