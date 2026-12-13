@@ -11,6 +11,19 @@ local sprites = require("src.render.sprites")
 
 local draw = {}
 
+-- Player presentation extents below the projected feet row (F-06 framing):
+-- the sprite's boots sit SPRITE_FEET_OFF px below the anchor and the ground
+-- shadow ellipse reaches SHADOW_RY px below it. Shared by draw_player and the
+-- headless framing regression so the test checks the real presentation.
+draw.SPRITE_FEET_OFF = 2
+draw.SHADOW_RY = 3
+
+-- Lowest playfield row touched by a player whose feet project to row sy.
+-- Pure / headless-testable.
+function draw.player_bottom_row(sy)
+  return sy + math.max(draw.SPRITE_FEET_OFF, draw.SHADOW_RY)
+end
+
 local font
 local player_images
 
@@ -66,10 +79,10 @@ local function draw_player(p, cam, alpha)
   local x, y = draw.player_screen_pos(p, cam, alpha)
   -- basic ground shadow
   love.graphics.setColor(0, 0, 0, 0.28)
-  love.graphics.ellipse("fill", x, y, 7, 3)
+  love.graphics.ellipse("fill", x, y, 7, draw.SHADOW_RY)
   local img = player_images[p.id] or player_images[1]
   love.graphics.setColor(1, 1, 1, 1)
-  love.graphics.draw(img, x - sprites.W / 2, y - sprites.H + 2)
+  love.graphics.draw(img, x - sprites.W / 2, y - sprites.H + draw.SPRITE_FEET_OFF)
 end
 
 local function draw_hud(world, cam)

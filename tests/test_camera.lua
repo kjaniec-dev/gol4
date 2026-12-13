@@ -78,7 +78,7 @@ return {
     local up = run(400, input.mask({ "up" }))
     T.eq(up.cam.y, camera.limits().y0)
     local down = run(400, input.mask({ "down" }))
-    T.eq(down.cam.y, fx.from_int(pitch.WORLD_WID - pitch.VIEW_H))
+    T.eq(down.cam.y, fx.from_int(pitch.WORLD_WID + pitch.RUNOFF_NEAR - pitch.VIEW_H))
   end },
   { name = "camera: never exposes outside the stadium window", fn = function()
     local L = camera.limits()
@@ -106,6 +106,28 @@ return {
     local postL = geom.project(fx.from_int(pitch.GOAL_L_X), deep, camL)
     local postR = geom.project(fx.from_int(pitch.GOAL_R_X), deep, camR)
     T.ok(geom.pixel(postL) > 0 and geom.pixel(postR) < pitch.VIEW_W)
+  end },
+  { name = "camera: near-boundary framing keeps player, shadow and touchline visible (F-06)", fn = function()
+    local geom = require("src.sim.geom")
+    local draw = require("src.render.draw")
+    local sprites = require("src.render.sprites")
+    -- drive the controlled player to the near playable boundary; the camera
+    -- must settle at its bottom clamp (the worst-case framing)
+    local w = run(400, input.mask({ "down" }))
+    T.eq(w.players[1].y, fx.from_int(pitch.PLAY_Y1))
+    T.eq(w.cam.y, camera.limits().y1)
+    local cam = { x = w.cam.x, y = w.cam.y }
+    local _, feet = draw.player_screen_pos(w.players[1], cam, 1)
+    -- the whole sprite plus ground shadow stays above the HUD separator
+    -- (the separator occupies rows VIEW_H-2..VIEW_H-1, the HUD starts at VIEW_H)
+    T.ok(feet - sprites.H + draw.SPRITE_FEET_OFF >= 0, "sprite top clipped")
+    T.ok(draw.player_bottom_row(feet) <= pitch.VIEW_H - 2,
+      "player/shadow hidden behind HUD: bottom row " .. draw.player_bottom_row(feet))
+    -- the near touchline itself is visible, with grass runoff below it
+    local _, line_sy = geom.project(fx.from_int(pitch.CENTER_X), fx.from_int(pitch.PLAY_Y1), cam)
+    local line = geom.pixel(line_sy)
+    T.ok(line <= pitch.VIEW_H - 2, "near touchline hidden behind HUD: row " .. line)
+    T.ok(pitch.VIEW_H - line >= pitch.RUNOFF_NEAR, "no grass runoff below the near touchline")
   end },
   { name = "camera: pause freezes the camera", fn = function()
     local w = sim.new({ seed = 7, players = 1 })

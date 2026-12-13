@@ -266,12 +266,24 @@ the following visual corrections were made within G2 scope (no G3 work):
   (921a6ce0 → 70d1abed) because the clamp legitimately changed; g1 hashes unchanged.
 - **F-02** penalty D moved to the **outer box edge**, bulging away from the goal (S21 03/05/06);
   radius provisional (28). Corner arcs not evidenced → not added.
+- **F-02b** (final narrow remediation) the D bulge direction was still reversed (arc inside the
+  box). Corrected: left-goal D uses angles −π/2..π/2 (bulges right), right-goal D π/2..3π/2
+  (bulges left). The arc geometry is now a pure production helper (`pr.penalty_arc`) and the
+  regression test samples **it** instead of duplicating the angle choice.
 - **F-03** pause presentation made completely stationary (constant render alpha while paused);
   regression test pauses mid-scroll and checks presentation across render updates.
 - **F-04** partially visible scrolling grass stripes now rendered; world-space continuity kept;
   targeted regression test.
 - **F-05** representative static player sprite redrawn (larger expressive head, compact muscular
   body, separated limbs, shading, strong outline, ground contact). Directional/animation = G3/G19.
+- **F-06** (final narrow remediation) near-touchline framing: the controlled player's lower body
+  was hidden behind the HUD at the near playable boundary. Added **provisional** near-side grass
+  runoff (`RUNOFF_NEAR = 16`, ESTIMATED — sized from sprite/shadow presentation extents, not
+  measured) and extended the bottom camera clamp accordingly; the full player, ground shadow and
+  near touchline now stay above the HUD with grass visible below the line. Targeted framing
+  regression test drives the sim to the near boundary and checks the production presentation
+  extents. **No golden hash changes**: no committed replay reaches the near clamp (g2-scroll
+  camera-y trace stays within 0..18), so g1-smoke / g1-four-player / g2-scroll are all unchanged.
 - **Visual direction** default stadium corrected to **grass runoff** (stands/crowd kept only as an
   optional non-reference `SHOW_STANDS` variant, default off). Striped grass + black HUD retained.
 All corrections remain DOCUMENTED-character / ESTIMATED-quantities; **no parity is claimed and

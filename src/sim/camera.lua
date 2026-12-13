@@ -33,7 +33,11 @@ local function x_limits()
 end
 
 local function y_limits()
-  return fx.from_int(-pitch.RUNOFF_DEPTH), fx.from_int(pitch.WORLD_WID - pitch.VIEW_H)
+  -- Bottom clamp includes the near-side grass runoff (F-06): at the playable
+  -- near boundary the player's full sprite + shadow and the touchline itself
+  -- must stay above the HUD band, with grass visible below the line.
+  return fx.from_int(-pitch.RUNOFF_DEPTH),
+    fx.from_int(pitch.WORLD_WID + pitch.RUNOFF_NEAR - pitch.VIEW_H)
 end
 
 -- Exposed for tests / framing regression (pure, fixed-point).

@@ -102,6 +102,23 @@ function pr.visible_stripes(camy)
   return out
 end
 
+-- Penalty arc (D) geometry (F-02b): the half of the circle centred on the box
+-- edge at the pitch centre-line that lies OUTSIDE the box, bulging away from
+-- the goal. Left goal (side < 0): angles -pi/2..pi/2 bulge RIGHT (into the
+-- field); right goal (side > 0): pi/2..3*pi/2 bulge LEFT. Pure / headless-
+-- testable so regression tests exercise the production geometry, not a copy.
+function pr.penalty_arc(side)
+  local gx = side < 0 and pitch.GOAL_L_X or pitch.GOAL_R_X
+  local bx = gx + (-side) * pitch.PEN_DEPTH -- box edge nearest the field
+  local a0, a1
+  if side < 0 then
+    a0, a1 = -math.pi / 2, math.pi / 2 -- bulge right (away from left goal)
+  else
+    a0, a1 = math.pi / 2, 3 * math.pi / 2 -- bulge left (away from right goal)
+  end
+  return bx, pitch.CENTER_Y, pitch.ARC_R, a0, a1
+end
+
 function pr.draw_ground(cam)
   local camx = geom.pixel(cam.x)
   local camy = geom.pixel(cam.y)
@@ -173,15 +190,9 @@ function pr.draw_markings(cam)
     local spotx = gx + dir * pitch.PEN_SPOT
     local cx, cy = px(spotx, pitch.CENTER_Y, cam)
     love.graphics.rectangle("fill", cx - 1, cy - 1, 3, 3)
-    -- penalty arc (D): the half of the circle centred on the box edge that lies
-    -- OUTSIDE the box, bulging away from the goal (F-02, S21 character).
-    local a0, a1
-    if side < 0 then
-      a0, a1 = math.pi / 2, 3 * math.pi / 2 -- bulge left (away from left goal)
-    else
-      a0, a1 = -math.pi / 2, math.pi / 2 -- bulge right (away from right goal)
-    end
-    arc(bx, pitch.CENTER_Y, pitch.ARC_R, a0, a1, cam)
+    -- penalty arc (D): outside the box, bulging away from the goal (F-02b).
+    local acx, acy, ar, aa0, aa1 = pr.penalty_arc(side)
+    arc(acx, acy, ar, aa0, aa1, cam)
   end
 end
 

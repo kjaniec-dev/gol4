@@ -30,6 +30,12 @@ pitch.WORLD_WID = 224
 -- stands/crowd band was an early visual suggestion without reference evidence;
 -- it is retained only as an optional presentation variant (SHOW_STANDS).
 pitch.RUNOFF_DEPTH = 40
+-- PROVISIONAL (ESTIMATED, F-06): grass runoff depth below the near touchline
+-- (world y > PLAY_Y1). Extends the bottom camera clamp so the controlled
+-- player's full sprite + ground shadow and the near touchline itself stay
+-- visible above the HUD band at the playable boundary. Pending measurement
+-- queue #1; sized from the sprite/shadow presentation extents, not measured.
+pitch.RUNOFF_NEAR = 16
 -- Optional presentation variant (default off = faithful grass runoff). Turning
 -- this on draws the invented stands/crowd band; it is NOT reference-evidenced.
 pitch.SHOW_STANDS = false
