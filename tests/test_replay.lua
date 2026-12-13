@@ -19,6 +19,8 @@ local scenarios = {
   require("src.smoke"),
   require("tests.replays.four_player"),
   require("tests.replays.scroll"),
+  require("tests.replays.movement"),
+  require("tests.replays.jump"),
 }
 
 local cases = {}

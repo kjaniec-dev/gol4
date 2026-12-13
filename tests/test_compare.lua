@@ -19,13 +19,16 @@ local function gol4(ticks)
   return trace.capture(sc)
 end
 
--- Reference frames 0..n-1 at exact 60 fps: frame f aligns to tick f+1,
--- where the GOL4 placeholder is at x = 256 + (f+1) px, y = 112 px (G2 pitch
--- centre start; regenerated with the G2 world change).
+-- Reference frames 0..n-1 at exact 60 fps: frame f aligns to tick f+1. The
+-- synthetic reference is derived from the G3 walk-right trace (fixed-point,
+-- scale=1) so these comparator-logic tests stay robust to movement tuning.
+-- Regenerated for G3: the G2 placeholder was a flat 1 px/tick; G3 walk ramps.
+local _, BASE_R = gol4(60)
 local function ref_records(n)
   local rows = {}
   for f = 0, n - 1 do
-    rows[#rows + 1] = { frame = f, state = { p1_x = 257 + f, p1_y = 112 } }
+    local st = BASE_R[f + 1].state
+    rows[#rows + 1] = { frame = f, state = { p1_x = st.p1_x, p1_y = st.p1_y } }
   end
   return rows
 end
@@ -40,13 +43,14 @@ end
 local function run(ref_rows, gh, gr, opts)
   opts = opts or {}
   opts.vars = opts.vars or { "p1_x", "p1_y" }
+  opts.scale = opts.scale or 1 -- fixtures are fixed-point (G3 regeneration)
   return compare.run(ref_header(ref_rows), ref_rows, gh, gr, opts)
 end
 
 return {
   { name = "compare: REGRESSION sparse coverage must not PASS (F-02)", fn = function()
     local gh, gr = gol4(60)
-    local sparse = { { frame = 30, state = { p1_x = 287, p1_y = 112 } } }
+    local sparse = { { frame = 30, state = { p1_x = BASE_R[31].state.p1_x, p1_y = BASE_R[31].state.p1_y } } }
     local report = run(sparse, gh, gr)
     T.ok(not report.pass, "one matching sample out of 60 frames must not PASS")
     T.eq(report.missing_frames, 59)
@@ -138,6 +142,7 @@ return {
     end)
     local report = compare.run(hdr, rows, gh, gr, {
       vars = { "p1_x", "p1_y" },
+      scale = 1,
       scenario_mapping = "owner note: 'some-other-scenario' is the same walk-right protocol as compare-fixture",
     })
     T.ok(report.pass)
@@ -159,7 +164,7 @@ return {
   end },
   { name = "compare: explicit partial mode never qualifies as a parity PASS", fn = function()
     local gh, gr = gol4(60)
-    local sparse = { { frame = 30, state = { p1_x = 287, p1_y = 112 } } }
+    local sparse = { { frame = 30, state = { p1_x = BASE_R[31].state.p1_x, p1_y = BASE_R[31].state.p1_y } } }
     local report = run(sparse, gh, gr, { allow_partial = true })
     T.ok(not report.pass, "partial comparison must not be a parity PASS")
     T.eq(report.partial, true)

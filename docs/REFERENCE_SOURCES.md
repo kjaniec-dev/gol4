@@ -66,6 +66,17 @@ Reliability tiers: **P** = primary manual transcription; **E** = expert communit
 - **Video (S18)** cannot be watched frame-by-frame by the agent. It is retained as a
   visual cross-check; the owner must supply timestamps/measurements for any claim sourced to it.
 
+**G3 research access note (2026-12-13):** for G3 the accessible primary sources were re-fetched
+directly: kunio.pl manual (S1) and guide (S2) returned OK and re-confirm the ground control chain
+(walk / double-tap run / continuous-press sprint / A+B jump / double-tap A+B double jump) and the
+run-rank surface×weather speed ordering. The Japanese manual transcription (S9), atwiki control
+tables (S10), ffsky guide (S11) and DataCrystal (S19) now return a sandbox **network-approval gate**
+(HTTP 403 "Approval required for <host>") and could not be re-fetched; their G0 Exa-cache
+transcriptions stand as the DOCUMENTED basis. The web-search integration also returned 403. No
+emulator was run and no ROM is present, so **no G3 numeric constant is measured**; all movement
+tuning is reference-informed ESTIMATED provisionals (measurement queue #2). Reference stills (S21)
+were studied offline for sprite pose character only and are never committed.
+
 ## Conflicting sources (must be resolved by measurement)
 
 1. **Selectable formations.** S1/S2/S16 and community sources give **2-1-2, 1-2-2, 2-2-1**.

@@ -17,7 +17,10 @@
 -- Defined resolution of multiple physical events within one sim tick:
 -- net state, plus the guaranteed-visible press. press+release -> one-tick
 -- press; press+release+press or release+press of a held button -> net held,
--- no extra edge. Re-trigger buffering / dash detection is G3 scope.
+-- no extra edge. G3 dash detection is tick-based in the SIM from the delivered
+-- mask edges; a realistic double-tap (each press held >1 tick, so the release is
+-- visible) is preserved by this latch. Two sub-tick presses (<16 ms apart) are
+-- not humanly producible and resolve to net held.
 --
 -- This module is runtime-side only. Replays inject masks directly into
 -- sim.step and never pass through the latch, so determinism and golden

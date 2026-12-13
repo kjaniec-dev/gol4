@@ -54,4 +54,12 @@ function screen.end_frame()
   love.graphics.draw(canvas, l.draw_x, l.draw_y, 0, l.draw_scale, l.draw_scale)
 end
 
+-- Synchronous readback of the render target as a PNG string (G3 evidence
+-- capture). Render-only; reads the canvas the scene just drew into. The canvas
+-- must not be the active target when newImageData is called.
+function screen.capture_png()
+  love.graphics.setCanvas()
+  return canvas:newImageData():encode("png"):getString()
+end
+
 return screen

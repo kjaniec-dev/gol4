@@ -18,15 +18,19 @@ end
 -- Regenerated for F-01 endpoint framing: the horizontal clamp is now derived
 -- from projected goal-cage geometry (limits x0=23654, x1=107418) instead of the
 -- unprojected world window (32768 / 98304), so the clamp-adjacent trace shifts.
+-- Regenerated again for G3: the replay's traversals now use the double-tap dash
+-- (the provisional walk is slower than the G2 placeholder) so the run still
+-- crosses the pitch and reaches both endpoint clamps; vertical offsets reflect
+-- the G3 lane-shift / vertical movement.
 local SCROLL_CAM = {
   [1] = { 65536, 4608 },
-  [100] = { 50859, 4608 },
-  [260] = { 23654, 0 },
-  [300] = { 23654, 0 },
-  [450] = { 35999, 0 },
-  [480] = { 35999, 0 },
-  [700] = { 92319, 0 },
-  [760] = { 97183, 0 },
+  [100] = { 39635, 4608 },
+  [260] = { 23654, -6400 },
+  [300] = { 23654, -6400 },
+  [450] = { 53659, 256 },
+  [480] = { 53659, 256 },
+  [700] = { 107418, 256 },
+  [760] = { 107418, 256 },
 }
 
 return {
@@ -49,7 +53,9 @@ return {
     local w = sim.new({ seed = 7, players = 1 })
     local prev = w.cam.x
     local maxstep = 0
-    for _ = 1, 60 do
+    -- G3 walk is slower than the G2 placeholder; run long enough to leave the
+    -- dead zone so the camera actually follows.
+    for _ = 1, 120 do
       sim.step(w, { input.mask({ "right" }) })
       local d = math.abs(w.cam.x - prev)
       if d > maxstep then maxstep = d end
