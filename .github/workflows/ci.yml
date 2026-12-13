@@ -10,7 +10,7 @@ jobs:
     name: Lint & syntax (Linux)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install LuaJIT + luacheck
         run: |
           sudo apt-get update
@@ -27,7 +27,7 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install LuaJIT (Linux)
         if: runner.os == 'Linux'
@@ -41,9 +41,9 @@ jobs:
         if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: true
-          install: mingw-w64-x86_64-luajit make
+          install: mingw-w64-ucrt-x86_64-luajit make
 
       - name: make test + smoke (POSIX)
         if: runner.os != 'Windows'
@@ -58,7 +58,7 @@ jobs:
         run: cp build/hash_headless.txt "build/hash_${{ matrix.os }}.txt"
 
       - name: Upload platform hash
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hash-${{ matrix.os }}
           path: build/hash_${{ matrix.os }}.txt
@@ -69,7 +69,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download platform hashes
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: hash-*
           merge-multiple: true
@@ -92,9 +92,9 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Download headless Linux hash
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: hash-ubuntu-latest
           path: headless
