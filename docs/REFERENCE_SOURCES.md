@@ -17,6 +17,13 @@ Used throughout `REFERENCE_SPEC.md` and `PARITY_MATRIX.md`:
 | **ESTIMATED** | Inferred or approximated from documented behavior; not an exact original value. Must be replaced by measurement before parity claims. |
 | **UNKNOWN** | Not established by any available source. Requires owner-provided measurement. |
 
+**Screenshot-measured (G2):** a sub-class of DOCUMENTED. Geometry read by automated pixel
+probes (`tools/measure_pitch.py --white/--zoom`) of published original-game frames (S21).
+Reproducible from the owner's own captures; **not VERIFIED** because no emulator frame-stepping
+/ RAM watch / ROM disassembly was performed in this environment. Still frames cannot yield
+dynamic constants (pitch length, camera logic/speed); those stay UNKNOWN/ESTIMATED. Reference
+frames are inspected offline for behavior/geometry only and are never committed (AGENTS.md).
+
 ## Source register
 
 Reliability tiers: **P** = primary manual transcription; **E** = expert community guide;
@@ -44,6 +51,7 @@ Reliability tiers: **P** = primary manual transcription; **E** = expert communit
 | S18 | V | YouTube — owner-specified reference video | https://www.youtube.com/watch?v=JEgIXNMZ-Q0 | Intended visual reference for motion/animation/parity. **Content not viewable by agent**; identity/title unconfirmed | Page reachable; video not analyzable |
 | S19 | A | DataCrystal — RAM/ROM map | https://datacrystal.tcrf.net/wiki/Kunio-kun_no_Nekketsu_Soccer_League | Needed for measurement (RAM addresses, text table). **Not retrieved** | Cloudflare 403 — blocker |
 | S20 | W | en.wikipedia — River City (series) | https://en.wikipedia.org/wiki/River_City_(video_game_series) | Confirms JP release 1993-04-23, Famicom, sequel to Soccer Story | Via Exa cache |
+| S21 | V | kunio.pl — game gallery (native 256×240 frames) | https://www.kunio.pl/index.php?go=games/famicom/kunio-kun_no_nekketsu_soccer_league/manual | Published original-game screenshots (title, left/right goal, midfield, grass/dirt/sand). Used for G2 screenshot-measured presentation geometry only | Fetched OK (G2); frames inspected offline, NOT committed |
 
 ## Access blockers
 

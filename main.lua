@@ -24,6 +24,7 @@ local scenes = {
 
 local current
 local smoke
+local shots
 
 local function set_scene(name)
   current = scenes[name]
@@ -45,12 +46,54 @@ function love.load(args)
         tl = input.timeline(sc.ticks, sc.players, sc.events),
         t = 0,
       }
+    elseif a == "--shots" then
+      shots = { list = require("tools.shots"), idx = 1, phase = "setup" }
     end
   end
   set_scene("boot")
 end
 
+-- G2 visual-evidence capture: run each screenshot scenario headlessly-fast
+-- (fixed ticks, no wall clock), present it, and write a PNG. Render-only.
+local function shots_update()
+  local s = shots.list[shots.idx]
+  if not s then
+    love.event.quit(0)
+    return
+  end
+  if shots.phase == "setup" then
+    love.window.setMode(s.w, s.h, { resizable = true, highdpi = true })
+    shots.world = sim.new({ seed = 20261213, players = 2 })
+    shots.tl = input.timeline(s.ticks, 2, s.events)
+    for t = 1, s.ticks do
+      sim.step(shots.world, shots.tl[t])
+    end
+    shots.phase = "draw"
+  elseif shots.phase == "next" then
+    shots.idx = shots.idx + 1
+    shots.phase = "setup"
+  end
+end
+
+local function shots_capture()
+  local s = shots.list[shots.idx]
+  local dir = os.getenv("GOL4_SHOTS_OUT") or "build/shots"
+  love.graphics.captureScreenshot(function(data)
+    -- Write via plain io (LÖVE's filesystem is sandboxed to the save dir).
+    local encoded = data:encode("png"):getString()
+    local f = assert(io.open(dir .. "/" .. s.name .. ".png", "wb"))
+    f:write(encoded)
+    f:close()
+    shots.phase = "next"
+  end)
+  shots.phase = "wait"
+end
+
 function love.update(dt)
+  if shots then
+    shots_update()
+    return
+  end
   if smoke then
     -- Fixed ticks per frame: identical input timeline on every machine.
     for _ = 1, 10 do
@@ -78,12 +121,19 @@ end
 
 function love.draw()
   screen.begin_frame()
-  if smoke then
+  if shots then
+    if shots.world then
+      draw.match(shots.world, 1)
+    end
+  elseif smoke then
     draw.match(smoke.world, 1)
   else
     current.draw()
   end
   screen.end_frame()
+  if shots and shots.phase == "draw" then
+    shots_capture()
+  end
 end
 
 function love.keypressed(key, _scancode, isrepeat)

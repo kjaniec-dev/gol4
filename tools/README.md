@@ -32,6 +32,24 @@ luajit tools/compare.lua --ref build/reference.jsonl \
 
 Format specification: `tools/trace_format.md`.
 
+### G2 additions
+
+```sh
+# Automated reference-screenshot geometry probes (stdlib Python, no deps).
+# Reads owner-supplied original frames (never committed); prints robust scalars
+# (native size, HUD band, mowing-band runs) and reproducible evidence views:
+python3 tools/measure_pitch.py frame.png                 # scalars (JSON)
+python3 tools/measure_pitch.py frame.png --white 0 0 256 190   # ASCII white mask
+python3 tools/measure_pitch.py frame.png --zoom 20 15 130 115 4 crop.png
+# Evidence class: DOCUMENTED (screenshot-measured), NOT VERIFIED.
+
+# Render-side visual evidence: run scripted scenarios and write PNGs.
+GOL4_SHOTS_OUT=build/shots love . --shots
+```
+
+`tools/emulator/mesen_capture.lua` now also captures `cam_x/cam_y` (camera scroll
+offsets) for measurement queue #1, once addresses are configured.
+
 The capture scaffolds in `tools/emulator/` **refuse to run** while any RAM
 address is still the unconfigured placeholder (0x0000) — apparently valid
 measurement evidence must never come from placeholder addresses.

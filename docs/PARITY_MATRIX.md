@@ -36,12 +36,12 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 
 | ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
 |---|---|---|---|---|---|---|
-| P-01 | Side-scrolling pitch larger than screen | S14,S17 | DOCUMENTED | High | G2 | Not started |
-| P-02 | Pitch length/width, goal/area dimensions | — | UNKNOWN | Low | G2 | Blocked (measure) |
-| P-03 | Coordinate system / axes / depth model | — | UNKNOWN | Low | G2 | Blocked (measure) |
-| P-04 | Camera scroll logic & clamping | S14 | UNKNOWN | Low | G2 | Blocked (measure) |
-| P-05 | Native render target 256×240 | hardware | ESTIMATED | Medium | G1,G2 | Provisional (G1: 256×240 integer-scaled canvas, `src/render/screen.lua`; confirm by measurement in G2) |
-| P-06 | Boundaries / throw-in / corner geometry | S7 | UNKNOWN | Low | G2,G5 | Blocked (measure) |
+| P-01 | Side-scrolling pitch larger than screen | S14,S17 | DOCUMENTED | High | G2 | Provisional (G2: 512×224 world + scrolling camera; dynamic scroll feel unmeasured) |
+| P-02 | Pitch length/width, goal/area dimensions | S1 gallery (stills) | ESTIMATED | Low | G2 | Provisional (G2 geometry tagged ESTIMATED; exact dims Blocked on measurement) |
+| P-03 | Coordinate system / axes / depth model | S1 gallery (stills) | DOCUMENTED | Medium | G2 | Provisional (G2: world↔screen projection + perspective lean screenshot-measured; origin/axes unmeasured) |
+| P-04 | Camera scroll logic & clamping | S14,S1 gallery | UNKNOWN | Low | G2 | Provisional (G2: dead-zone follow + clamp implemented & replay-tested; logic/speed Blocked on measurement) |
+| P-05 | Native render target 256×240 | hardware,S1 gallery | DOCUMENTED | Medium | G1,G2 | Provisional (256×240 integer-scaled canvas; screenshot-measured full frame; confirm by emulator) |
+| P-06 | Boundaries / throw-in / corner geometry | S7,S1 gallery | UNKNOWN | Low | G2,G5 | Provisional (G2: playable goal-line box + clamping; throw-in/corner geometry G5, Blocked) |
 
 ## 3. Movement
 
@@ -220,11 +220,11 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 
 | ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
 |---|---|---|---|---|---|---|
-| AR-01 | Super-deformed proportions, distinct faces | S7 | DOCUMENTED | Medium | G19 | Not started |
+| AR-01 | Super-deformed proportions, distinct faces | S7,S1 gallery | DOCUMENTED | Medium | G19 (min G2) | Provisional (G2: original 16×24 SD sprite + shadow; faces/animation G3/G19) |
 | AR-02 | Sprite reuse from Downtown Nekketsu | S7 | DOCUMENTED | Low | G19 | Not started (clean-room: do not copy) |
 | AR-03 | Weather/surface visual effects | S1,S8 | DOCUMENTED | Medium | G11,G12,G19 | Not started |
 | AR-04 | Selectable BGM; composers Sawa/Urabe | S1,S6 | DOCUMENTED | Medium | G19 | Not started (original audio only) |
-| AR-05 | Sprite px sizes / palettes / frame counts / durations | — | UNKNOWN | Low | G19 | Blocked (measure) |
+| AR-05 | Sprite px sizes / palettes / frame counts / durations | S1 gallery (stills) | ESTIMATED | Low | G19 | Provisional (G2: ≈16×24 sprite screenshot-measured; frame counts/durations Blocked) |
 | AR-06 | SFX/BGM track list & tempos | — | UNKNOWN | Low | G19 | Blocked (measure) |
 
 ---
@@ -248,3 +248,43 @@ as implemented and to `Verified` only with recorded measurement evidence.
 synthetic fixtures only; no reference measurements performed yet). G1 adds foundation
 only — the sole verification change is P-05 → `Provisional` (256×240 canvas implemented,
 still ESTIMATED until measured). No gameplay parity is claimed by G1.
+
+**G2 note (2026-12-13):** pitch & camera implemented with **provisional (ESTIMATED)** geometry
+and a deterministic scrolling camera; P-01..P-06 and AR-01/AR-05 move to `Provisional`.
+Presentation character (256×240, ≈188-row playfield + HUD band, 8-row dither mowing bands,
+perspective lean, grid-net goals, ≈16×24 SD sprites) is **DOCUMENTED screenshot-measured**
+from S1 gallery stills via `tools/measure_pitch.py`; it is NOT VERIFIED (no emulator run).
+All dynamic constants (pitch length, dead zone, scroll speed, vertical range) remain
+UNKNOWN/ESTIMATED pending measurement queue #1. No parity is claimed.
+
+**G2 review remediation (2026-12-13, PR #3):** independent review returned CHANGES REQUESTED;
+the following visual corrections were made within G2 scope (no G3 work):
+- **F-01** goal cages rebuilt with height/depth, posts, crossbar divider, double white frame +
+  dark outline and fine grid net (DOCUMENTED character, S21 frames 02/05/06); camera horizontal
+  endpoint clamps now derived from **projected** goal geometry so goals are not clipped. New
+  framing/projection/occlusion regression tests. `g2-scroll` golden hash regenerated
+  (921a6ce0 → 70d1abed) because the clamp legitimately changed; g1 hashes unchanged.
+- **F-02** penalty D moved to the **outer box edge**, bulging away from the goal (S21 03/05/06);
+  radius provisional (28). Corner arcs not evidenced → not added.
+- **F-02b** (final narrow remediation) the D bulge direction was still reversed (arc inside the
+  box). Corrected: left-goal D uses angles −π/2..π/2 (bulges right), right-goal D π/2..3π/2
+  (bulges left). The arc geometry is now a pure production helper (`pr.penalty_arc`) and the
+  regression test samples **it** instead of duplicating the angle choice.
+- **F-03** pause presentation made completely stationary (constant render alpha while paused);
+  regression test pauses mid-scroll and checks presentation across render updates.
+- **F-04** partially visible scrolling grass stripes now rendered; world-space continuity kept;
+  targeted regression test.
+- **F-05** representative static player sprite redrawn (larger expressive head, compact muscular
+  body, separated limbs, shading, strong outline, ground contact). Directional/animation = G3/G19.
+- **F-06** (final narrow remediation) near-touchline framing: the controlled player's lower body
+  was hidden behind the HUD at the near playable boundary. Added **provisional** near-side grass
+  runoff (`RUNOFF_NEAR = 16`, ESTIMATED — sized from sprite/shadow presentation extents, not
+  measured) and extended the bottom camera clamp accordingly; the full player, ground shadow and
+  near touchline now stay above the HUD with grass visible below the line. Targeted framing
+  regression test drives the sim to the near boundary and checks the production presentation
+  extents. **No golden hash changes**: no committed replay reaches the near clamp (g2-scroll
+  camera-y trace stays within 0..18), so g1-smoke / g1-four-player / g2-scroll are all unchanged.
+- **Visual direction** default stadium corrected to **grass runoff** (stands/crowd kept only as an
+  optional non-reference `SHOW_STANDS` variant, default off). Striped grass + black HUD retained.
+All corrections remain DOCUMENTED-character / ESTIMATED-quantities; **no parity is claimed and
+nothing is VERIFIED** (no emulator run). Evidence: `docs/evidence/g2/` (regenerated renders).

@@ -62,16 +62,57 @@ horizontally scrolling pitch [S14][S17]. The pitch is larger than the screen and
 horizontally with play. NES/Famicom native resolution is **256×240** (hardware fact, ESTIMATED
 as the render target; the game may use a smaller visible area).
 
-**UNKNOWN (all quantitative — requires measurement):**
-- Pitch length/width in pixels or tiles; goal mouth size; penalty-area dimensions.
+**DOCUMENTED (screenshot-measured, G2):** automated pixel probes of published original-game
+frames (S1 gallery, native 256×240; `tools/measure_pitch.py --white/--zoom`) establish the
+*presentation character*, not dynamic constants:
+- Full frame is **256×240**; a bottom **HUD band ≈52 rows** (match frames y≈188..239) leaves a
+  **256×≈188 playfield**.
+- Grass is drawn as **horizontal mowing bands ≈8 rows**, alternate solid / 50% dither.
+- World-vertical lines (goal lines, box edges) **lean away from the screen centre** (left goal
+  line down-left, right goal line down-right): a pseudo-depth perspective, not a plain shear.
+  World-horizontal lines (touchlines, box tops) stay horizontal. Sprites keep one size at all
+  depths (no depth scaling).
+- Goals are **tall grid-net cages outside the goal line**, spanning roughly half the visible pitch
+  width (exaggerated Kunio-style goal mouth, not real-world proportions). S21 frames 02/05/06 show
+  real height/depth: a fine (~4px) white grid net, a **double white frame with a dark outline**, a
+  **crossbar divider** splitting a taller back (upper) panel from a near (lower) panel that is offset
+  outward to suggest depth, and white **posts** on the goal line. The cage leans with the perspective.
+- The **penalty arc (D)** is a bulge on the **outer edge of the penalty box**, centred on the box edge
+  at the centre-line and protruding **away from the goal** (S21 frames 03/05/06) — NOT inside the box.
+  The penalty spot is a separate dot inside the box. Corner arcs are **not evidenced** in the available
+  stills (UNKNOWN); they are not invented.
+- Above the far touchline the reference shows **striped grass runoff**, not stands/crowd.
+- Players are **super-deformed ≈16×24 px** (large head, compact body) with a small ground shadow.
+- The far touchline is sometimes above the screen top ⇒ **vertical scrolling exists** and is
+  clamped; still frames cannot give its range.
+
+**UNKNOWN (all dynamic quantitative — requires measurement):**
+- Pitch length/width in pixels or tiles; goal mouth size; penalty-area dimensions (exact).
 - Coordinate system origin/axes; whether vertical movement is true 2D plane or pseudo-depth.
-- Camera scroll logic (dead zone, lead, clamping), scroll speed, vertical scroll behavior.
-- Tile size, sprite-to-world scale, player sprite footprint.
+- Camera scroll logic (dead zone, lead, clamping), scroll speed, vertical scroll range.
+- Tile size, sprite-to-world scale, player sprite footprint (exact).
 - Boundary behavior (walls vs open), throw-in/corner geometry.
+
+**G2 provisional model (ESTIMATED, implemented in `src/data/pitch.lua`):** world 512×224 with
+40-row **grass runoff** above the far touchline (stands/crowd retained only as an optional,
+non-reference `SHOW_STANDS` variant, default off); goal lines at x=32/480; playable = goal-line box;
+centre circle r=24; penalty depth 96 / width 144; penalty D radius 28 on the box edge; goal mouth 96 /
+net depth 24 with a crossbar divider (≈55% mouth height) and an offset near panel; camera dead zone
+±48/±32 screen px, max scroll 3/2 px/tick; horizontal scale grows 0.25 over the playfield height
+(perspective lean). **Camera horizontal clamps are derived from projected goal-cage geometry** so the
+whole goal stays on screen at the endpoints (F-01), not from the unprojected world window. Every
+constant is tagged PROVISIONAL pending measurement queue #1.
+
+**G2 review remediation (2026-12-13):** goal cages rebuilt with height/depth/posts/crossbar/double
+frame + dark outline (F-01); penalty D moved outside the box (F-02); pause presentation made
+stationary (F-03); partially visible scrolling grass stripes fixed (F-04); representative player
+sprite redrawn with larger expressive head, shading and stronger silhouette (F-05); default stadium
+corrected to grass runoff. All remain DOCUMENTED-character / ESTIMATED-quantities, NOT VERIFIED.
 
 **Measurement needed:** frame-step a match, read player/ball world coordinates from RAM
 (DataCrystal map S19, not yet retrieved), record camera offset per frame, derive pitch bounds
-from goal-line and sideline positions. → G2 blocker.
+from goal-line and sideline positions. `tools/emulator/mesen_capture.lua` now captures
+`cam_x/cam_y` alongside player coords once addresses are configured. → G2 blocker (dynamic).
 
 ---
 

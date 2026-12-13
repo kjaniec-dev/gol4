@@ -26,7 +26,7 @@ local gh, gr = trace.capture(SC)
 trace.write_jsonl(TMP .. "/cli_gol4.jsonl", gh, gr)
 local rows = {}
 for f = 0, 59 do
-  rows[#rows + 1] = { frame = f, state = { p1_x = 65 + f, p1_y = 120 } }
+  rows[#rows + 1] = { frame = f, state = { p1_x = 257 + f, p1_y = 112 } }
 end
 local function ref_header(nframes)
   return imp.build_reference_header({

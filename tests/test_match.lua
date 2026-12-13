@@ -14,6 +14,24 @@ local function make_stub(joysticks)
       setDefaultFilter = function() end,
       newCanvas = function() return { setFilter = function() end } end,
       newFont = function() return {} end,
+      setCanvas = function() end,
+      clear = function() end,
+      setColor = function() end,
+      points = function() end,
+      rectangle = function() end,
+      line = function() end,
+      ellipse = function() end,
+      draw = function() end,
+      setLineWidth = function() end,
+      setLineStyle = function() end,
+      print = function() end,
+      printf = function() end,
+      newImage = function() return { setFilter = function() end } end,
+    },
+    image = {
+      newImageData = function()
+        return { setPixel = function() end }
+      end,
     },
     event = { quit = function() end },
   }
