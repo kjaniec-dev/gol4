@@ -159,9 +159,9 @@ return {
     T.eq(w.tick, 1)
   end },
   { name = "sim: sim sources never reference love or render/audio modules", fn = function()
-    local p = io.popen("ls src/sim/*.lua")
+    local files = T.list_lua("src/sim")
     local count = 0
-    for file in p:lines() do
+    for _, file in ipairs(files) do
       count = count + 1
       local f = assert(io.open(file, "r"))
       local src = f:read("*a")
@@ -174,7 +174,6 @@ return {
       T.ok(not src:find("os%.time"), file .. " uses os.time")
       T.ok(not src:find("os%.clock"), file .. " uses os.clock")
     end
-    p:close()
     T.ok(count >= 5, "expected sim modules, found " .. count)
   end },
 }

@@ -51,7 +51,7 @@ return {
     T.ok(records[300].state.p1_x ~= nil)
   end },
   { name = "harness: jsonl write/read round-trip", fn = function()
-    os.execute("mkdir -p " .. TMP)
+    T.mkdir_p(TMP)
     local header, records = trace.capture(cmp_scenario)
     local path = TMP .. "/roundtrip.jsonl"
     trace.write_jsonl(path, header, records)

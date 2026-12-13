@@ -36,6 +36,41 @@ function lib.throws(fn, msg)
   end
 end
 
+-- Platform-aware file listing: LuaJIT's io.popen uses cmd.exe on Windows
+-- (not the msys2 shell), so POSIX ls/find cannot be assumed.
+function lib.list_lua(dir)
+  local windows = package.config:sub(1, 1) == "\\"
+  local cmd
+  if windows then
+    cmd = string.format('dir /b "%s\\*.lua" 2>nul', dir)
+  else
+    cmd = string.format("ls %s/*.lua 2>/dev/null", dir)
+  end
+  local p = io.popen(cmd)
+  if not p then return {} end
+  local out = {}
+  for line in p:lines() do
+    line = line:gsub("\r$", "")
+    if line:match("%.lua$") then
+      if not line:find("[/\\]") then
+        line = dir .. "/" .. line -- dir /b prints bare names
+      end
+      out[#out + 1] = (line:gsub("\\", "/"))
+    end
+  end
+  p:close()
+  table.sort(out)
+  return out
+end
+
+function lib.mkdir_p(path)
+  if package.config:sub(1, 1) == "\\" then
+    os.execute('mkdir "' .. path:gsub("/", "\\") .. '" 2>nul')
+  else
+    os.execute("mkdir -p '" .. path .. "'")
+  end
+end
+
 function lib.table_eq(a, b, msg)
   local function deep(x, y, path)
     if type(x) ~= type(y) then

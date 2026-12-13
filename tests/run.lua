@@ -3,31 +3,16 @@
 -- { name = "...", fn = function() ... end }. Exits non-zero on any failure.
 package.path = "./?.lua;./?/init.lua;" .. package.path
 
-local lfs_ok, lfs = pcall(require, "lfs")
+local lib = require("tests.lib")
 local filter = arg and arg[1]
 
 local function list_test_files()
   local files = {}
-  if lfs_ok then
-    for f in lfs.dir("tests") do
-      if f:match("^test_.*%.lua$") then
-        files[#files + 1] = "tests/" .. f
-      end
-    end
-  else
-    -- No luafilesystem: ask the shell (POSIX) or fall back to a fixed list.
-    local p = io.popen('ls tests/test_*.lua 2>/dev/null || dir /b tests\\test_*.lua 2>nul')
-    if p then
-      for line in p:lines() do
-        line = line:gsub("\r$", "")
-        if line:match("^tests[/\\]") then
-          files[#files + 1] = line:gsub("\\", "/")
-        end
-      end
-      p:close()
+  for _, f in ipairs(lib.list_lua("tests")) do
+    if f:match("^tests/test_.*%.lua$") then
+      files[#files + 1] = f
     end
   end
-  table.sort(files)
   return files
 end
 
@@ -57,6 +42,10 @@ for _, file in ipairs(list_test_files()) do
 end
 
 print(string.format("\n%d tests, %d failures", total, failed))
+if total == 0 and not filter then
+  io.stderr:write("error: no test files discovered (refusing to report success)\n")
+  os.exit(2)
+end
 if failed > 0 then
   for _, f in ipairs(failures) do
     print("  FAILED: " .. f.name)
