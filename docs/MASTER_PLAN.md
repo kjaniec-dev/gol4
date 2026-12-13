@@ -1,0 +1,357 @@
+# GOL4 — Master Plan
+
+Roadmap for the faithful clean-room recreation of *Kunio-kun no Nekketsu Soccer League*
+(Famicom, 1993). Companion documents: `REFERENCE_SPEC.md` (behavior), `PARITY_MATRIX.md`
+(feature tracking), `REFERENCE_SOURCES.md` (evidence), `AGENTS.md` (working agreement).
+
+**North star:** gameplay parity with the original. No modern reinterpretation. Every parity
+claim must be backed by evidence in the parity matrix.
+
+---
+
+## 1. Guiding principles
+
+- **Deterministic simulation** at a **fixed 60 Hz** tick; integer/fixed-point math; seeded RNG;
+  pure function of (state, inputs). Render/audio never feed back into sim. Sim runs headless.
+- **Data-driven** teams/players/moves/surfaces so values can be corrected by measurement
+  without code changes.
+- **Incremental, testable milestones.** Each milestone is independently reviewable and ships
+  deterministic replay regression tests.
+- **Evidence-gated parity.** UNKNOWN/ESTIMATED values are implemented as clearly-marked
+  provisional constants and tracked as `Provisional`/`Blocked` until measured.
+- **No copyrighted assets.** Original or licensed art/audio only; no ROMs/extracts committed.
+- **Lightweight.** No speculative frameworks or abstraction layers.
+
+## 2. Roadmap sequence review
+
+The owner-proposed G0–G19 sequence is **sound and retained**. The following adjustments are
+justified by technical dependencies or reference evidence (not by gameplay "improvements"):
+
+1. **Measurement harness is cross-cutting, starting G1.** Almost every quantitative reference
+   value is UNKNOWN (pitch geometry, speeds, physics, frame data). Without an emulator-based
+   measurement pipeline, later milestones can only be `Provisional`. Formalize the harness in
+   G1/G2 and feed measurements into the parity matrix continuously. *(Evidence: REFERENCE_SPEC
+   §2–§16 UNKNOWN rows.)*
+2. **G5 must include a minimal steal/knockdown.** A "basic playable match" cannot demonstrate
+   possession changes without at least a slide-tackle steal and a knockdown state. Full combat
+   (special attacks, strength model, recovery cancels) remains G8. This splits the *minimum*
+   possession-transfer mechanic forward into G4/G5 by dependency, keeping G8 as the complete
+   combat system. *(Dependency: ball possession §5 cannot be exercised without §7 steal.)*
+3. **Attribute/roster data schema defined early (G1 data layer), populated G13.** AI (G6),
+   combat (G8), and shots (G10) all consume player stats. Define the schema and a placeholder
+   Nekketsu roster early so those systems have a stable contract; full 13-team data + verified
+   values land in G13. *(Dependency: §11 stats feed §6/§7/§9/§10.)*
+4. **Input abstraction for up to 4 players designed in G1/G3, activated G18.** Designing the
+   ordered, per-player input event model early avoids rework when local multiplayer lands late.
+   *(Dependency: §15 multiplayer; determinism requires ordered inputs from the start.)*
+5. **Minimal scene flow in G1; full menus G15.** G1 needs a boot→match loop to test the sim;
+   the complete menu tree (conditions, weather, locker room) is G15. *(Dependency: §1 flow.)*
+
+No reordering of the milestone list itself is required; these are scope clarifications and
+cross-cutting workstreams. **No modern gameplay additions are introduced.**
+
+### Milestone overview
+
+| Gate | Theme | Key dependency |
+|---|---|---|
+| G0 | Reference research & master plan (this PR) | — |
+| G1 | Project foundation & CI | LÖVE 11.5, headless sim, determinism |
+| G2 | Pitch & camera | **measurement of pitch geometry** |
+| G3 | Player movement | input model, **movement constants** |
+| G4 | Ball simulation | **ball physics constants**, minimal steal |
+| G5 | Basic playable match | G2–G4, minimal knockdown, rules |
+| G6 | Team AI | attribute schema, formations, commands |
+| G7 | Goalkeepers | keeper model, rules |
+| G8 | Combat (full) | strength model, knockdown/recovery |
+| G9 | Advanced moves | aerial/combine states, move table |
+| G10 | Special shots | timing/probability, terminology mapping |
+| G11 | Pitch surfaces | surface friction, humidity |
+| G12 | Weather | wind/rain/lightning/tornado constants |
+| G13 | Teams & attributes | verified rosters, stat formulas |
+| G14 | Tactics & locker room | mood/gifts/strategy math |
+| G15 | Menus & friendly matches | full screen flow, 6-team vs |
+| G16 | Penalty shootouts | PK rules, 8s timer |
+| G17 | Championship campaign | qualification gate, bracket, passwords |
+| G18 | Local multiplayer | 4-player input, multitap |
+| G19 | Final art/audio/balancing & parity validation | frame data, audio, full matrix |
+
+---
+
+## 3. Measurement strategy (emulator-based)
+
+**Blocker (documented, not fabricated):** the original game has **not** been executed in this
+environment. No ROM is present; committing commercial ROMs/assets is prohibited; GameFAQs/
+StrategyWiki/DataCrystal are behind Cloudflare (text obtained via search cache only). Therefore
+**no quantitative finding is VERIFIED**. The owner must provide emulator access/evidence.
+
+### Required owner-provided resources
+- A legal means to run the original (owner-supplied ROM used **offline only**, never committed;
+  or original hardware). Recommended emulators with debugging: **Mesen** / **FCEUX** (frame
+  advance, RAM watch, cheat search, input display, screenshot).
+- The **DataCrystal RAM/ROM map** (S19) or equivalent, to locate player/ball/camera/mood vars.
+- Reference video timestamps (S18 and longplays) for motion cross-checks.
+
+### Measurement protocol (per quantity)
+1. **Frame-step** a controlled scenario (e.g., walk right on dry grass, no weather).
+2. **RAM-watch** the relevant world coordinate; record value per frame → derive speed (px/frame),
+   acceleration, and thresholds.
+3. **Input-display + frame advance** to measure tap windows (dash double-tap), jump apex frame,
+   special-shot success window.
+4. **Repeat ≥5 trials**; record min/median/max; note RNG-dependent variance.
+5. **Screenshot** pitch boundaries/goal lines to derive geometry; record camera offset per frame.
+6. Save raw logs + screenshots under `tools/measurements/` (owner-provided, license-clean) and
+   cite them in the parity matrix. Promote the row UNKNOWN → DOCUMENTED(measured) → VERIFIED.
+
+### Priority measurement queue (unblocks earliest milestones)
+1. Pitch geometry + camera (G2). 2. Walk/run/sprint/jump constants + tap windows (G3).
+3. Ball gravity/bounce/friction/pass/shot speeds + possession radius (G4). 4. Knockdown frames +
+strength formula (G5/G8). 5. Special-shot apex window + probability + difficulty modifiers (G10).
+6. Stat→behavior formulas (G6/G13). 7. Weather/surface constants (G11/G12). 8. Qualification gate
++ bracket + password algorithm (G17). 9. Animation frame data + audio (G19).
+
+### Interim policy
+Until measured, implement **ESTIMATED** provisional constants in `src/data/`, each tagged
+`-- PROVISIONAL (ESTIMATED): <reason>, pending measurement <queue#>`. Parity matrix stays
+`Provisional`/`Blocked`. **Never** mark `Verified` or claim parity from a guess.
+
+---
+
+## 4. Milestone definitions
+
+Each milestone lists **Scope / Dependencies / Acceptance criteria / Automated tests /
+Native acceptance**. "Native acceptance" applies where human/hardware comparison is meaningful.
+
+### G0 — Reference research & master plan *(this PR)*
+- **Scope:** research original; produce the five deliverables; measurement strategy; roadmap.
+- **Dependencies:** none.
+- **Acceptance:** five docs present; findings classified; conflicts logged; no fabricated
+  measurements; no gameplay code; Draft PR opened.
+- **Automated tests:** none (docs-only). CI may lint markdown links.
+- **Native acceptance:** owner reviews research summary & unknowns.
+
+### G1 — Project foundation & CI
+- **Scope:** LÖVE 11.5 project skeleton; headless-runnable deterministic sim core (fixed 60 Hz
+  accumulator, fixed-point helpers, seeded RNG, ordered input event model for ≤4 players);
+  minimal boot→match scene loop; `src/` layout per AGENTS.md; data-layer schema (team/player/
+  move/surface) + placeholder Nekketsu roster; GitHub Actions CI (lint + headless sim tests on
+  Linux/macOS/Windows); `.gitignore` excluding ROMs/asset dumps; measurement harness scaffold.
+- **Dependencies:** G0.
+- **Acceptance:** `love .` boots to a placeholder match scene; sim runs headless in CI; two runs
+  with same seed+inputs produce identical state hash; no copyrighted assets; CI green on 3 OSes.
+- **Automated tests:** determinism replay test (seed+input→hash) across platforms; fixed-point
+  unit tests; RNG reproducibility; input-ordering test.
+- **Native acceptance:** build launches on macOS/Linux/Windows; controller recognized.
+
+### G2 — Pitch & camera
+- **Scope:** pitch geometry, coordinate system, goals/areas, boundaries; horizontal scrolling
+  camera with clamping; render interpolation; surface-agnostic pitch model.
+- **Dependencies:** G1; **measurement queue #1** (pitch geometry). Until measured, provisional
+  geometry tagged ESTIMATED.
+- **Acceptance:** pitch renders and scrolls correctly per measured (or provisional) geometry;
+  camera follows play; world↔screen coordinate mapping tested; matrix P-rows updated.
+- **Automated tests:** camera clamp/scroll unit tests; coordinate transform round-trip; replay
+  of a scripted run across the pitch with expected camera offsets.
+- **Native acceptance:** scroll feel compared to reference footage (owner).
+
+### G3 — Player movement
+- **Scope:** walk/run/hustle, directional & dashing jumps, lane shift, crouch/get-up, run-rank
+  speed model; dash double-tap detection; input buffering.
+- **Dependencies:** G2; **measurement queue #2**.
+- **Acceptance:** movement states match documented behavior; speeds use measured (or tagged
+  provisional) constants; run ranks A–D respected; MV-rows updated.
+- **Automated tests:** state-machine transitions; tap-window detection; per-rank speed replay;
+  jump trajectory hash.
+- **Native acceptance:** movement feel vs reference (owner).
+
+### G4 — Ball simulation
+- **Scope:** ball ground/aerial states, gravity/bounce/friction/drag, pass/shoot impulses,
+  possession pickup, dribble, float/lift, wet/electrified/sand state flags (hooks), **minimal
+  slide-tackle steal**.
+- **Dependencies:** G3; **measurement queue #3**.
+- **Acceptance:** ball behaves per documented model; possession transfers via pass/steal;
+  state flags present; B-rows updated; constants measured or tagged provisional.
+- **Automated tests:** projectile trajectory hashes; bounce/friction unit tests; possession
+  transfer replay; steal mechanic test.
+- **Native acceptance:** ball feel vs reference (owner).
+
+### G5 — Basic playable match
+- **Scope:** two halves + clock + stoppage (provisional formula), goals/scoring, set pieces
+  (throw-in/corner), no-referee rules, minimal knockdown, win/lose/draw → PK hook, one team vs
+  placeholder AI, score HUD.
+- **Dependencies:** G2–G4.
+- **Acceptance:** a full match is playable end-to-end deterministically; scoring works; clock
+  never stops; draw triggers PK hook; M/GK rows updated.
+- **Automated tests:** full-match replay hash; scoring/goal-detection tests; clock/stoppage
+  tests; set-piece placement tests.
+- **Native acceptance:** a human plays a full match (owner).
+
+### G6 — Team AI
+- **Scope:** formation templates (2-1-2/1-2-2/2-2-1), positioning, play-zone roaming, pass/shoot
+  decision weights, teammate commands (pass/shoot/tackle/cut/block), personality obedience,
+  per-team tendencies (data-driven).
+- **Dependencies:** G5; attribute schema (G1); **measurement queue #6** for weights.
+- **Acceptance:** AI plays coherently per documented tendencies; commands respected per
+  personality; formations correct; AI-rows updated.
+- **Automated tests:** formation layout tests; command-response replay; obedience probability
+  tests (seeded); decision-weight unit tests.
+- **Native acceptance:** AI behavior vs reference footage (owner).
+
+### G7 — Goalkeepers
+- **Scope:** keeper catch/block/dive/jump/punch, immunity to direct attacks, sortie behavior
+  option, keeper AI positioning, shot-withstand model, Tornado Punch hook.
+- **Dependencies:** G5, G6; **measurement queue #4/#7**.
+- **Acceptance:** keeper behaves per documented rules; only keeper catches; sortie option works;
+  GK-rows updated.
+- **Automated tests:** catch/block hitbox tests; immunity test; sortie option replay; shot
+  withstand threshold tests.
+- **Native acceptance:** keeper feel vs reference (owner).
+
+### G8 — Combat (full)
+- **Scope:** slide/shoulder/dropkick, strength comparison, knockdown/stun/recovery windows,
+  special combat moves (ExplosiveAtk, Drill, Triple Accel, Mortal Drible, Tsubame), crawl,
+  Cameroon body-stop, lightning stun hook.
+- **Dependencies:** G3–G5; **measurement queue #4**.
+- **Acceptance:** full combat matches documented behavior; strength decides challenges;
+  knockdown/recovery frames measured or provisional; CB/SM-rows updated.
+- **Automated tests:** strength-comparison unit tests; knockdown duration replay; move hitbox
+  tests; recovery-cancel tests.
+- **Native acceptance:** combat feel vs reference (owner).
+
+### G9 — Advanced moves
+- **Scope:** diving header, overhead/flip kick, aerial header, tornado kick, double-team flip
+  kick, ball-riding, piggyback/combine, move-ownership enforcement (IDs 00–12).
+- **Dependencies:** G3, G4, G8.
+- **Acceptance:** all documented aerial/combine moves executable with correct ownership;
+  SM-rows updated.
+- **Automated tests:** move execution replay per ID; ownership gate tests; combine-state tests.
+- **Native acceptance:** move execution vs reference (owner).
+
+### G10 — Special shots
+- **Scope:** special shot (apex+B no-dir), alternate directional shot, Super/Power sequences,
+  Hyper Shoot (electrified), difficulty modifiers, teammate special (hold B), net-tear,
+  per-character projectile behavior; resolve terminology mapping via measurement.
+- **Dependencies:** G9, G4, G7; **measurement queue #5**; conflict #6 resolution.
+- **Acceptance:** special shots fire per documented timing/probability; difficulty rules match;
+  SS-rows updated; mapping documented.
+- **Automated tests:** apex-window detection tests; success-probability replay (seeded);
+  difficulty-modifier tests; projectile path hashes.
+- **Native acceptance:** shot timing/feel vs reference (owner).
+
+### G11 — Pitch surfaces
+- **Scope:** grass/dirt/sand, humidity 0–4, condition Great→Terrible, puddle/mud/sand-bury
+  effects on movement & ball, surface×weather speed table, Guinea sand rule.
+- **Dependencies:** G4, G5; **measurement queue #7**.
+- **Acceptance:** surfaces affect play per documented rules; W-01..03 rows updated.
+- **Automated tests:** surface friction tests; humidity effect replay; sand-bury test; speed
+  table tests.
+- **Native acceptance:** surface feel vs reference (owner).
+
+### G12 — Weather
+- **Scope:** wind (force/direction), rain accumulation, lightning (stun/electrify/conduction),
+  tornado (suction/toss), weather report data, weather menu hooks.
+- **Dependencies:** G11, G4; **measurement queue #7**.
+- **Acceptance:** weather effects match documented behavior; W-04..09 rows updated.
+- **Automated tests:** wind trajectory tests; rain accumulation replay; lightning stun/electrify
+  tests; tornado suction tests (seeded paths).
+- **Native acceptance:** weather feel vs reference (owner).
+
+### G13 — Teams & player attributes
+- **Scope:** full 13-team rosters, verified stats, run types, personalities, likes/hates, mood
+  model, team strength tiers, stat→behavior formulas (measured), victory celebrations data.
+- **Dependencies:** G6, G8, G10; **measurement queue #6**; conflicts #4/#5 resolution.
+- **Acceptance:** rosters match in-game RAM values; stat formulas measured; AT/T rows updated.
+- **Automated tests:** roster data integrity tests; stat-formula unit tests; mood curve tests.
+- **Native acceptance:** team behavior vs reference (owner).
+
+### G14 — Tactics & locker room
+- **Scope:** locker room menu, strategy editing, talk/salary/phones/player-data, gifts/mood
+  deltas, music select, position-suitability faces, no-changes-during-half rule.
+- **Dependencies:** G13, G6; **measurement queue #6** (mood/reward math).
+- **Acceptance:** locker room functions per documented structure; mood/gift math measured or
+  provisional; L-rows updated.
+- **Automated tests:** strategy option effect tests; gift mood-delta tests; menu-state tests.
+- **Native acceptance:** locker room flow vs reference (owner).
+
+### G15 — Menus & friendly matches
+- **Scope:** full main menu & screen flow, title practice, mode/player-count/difficulty select,
+  conditions + weather menus, 6-team vs restriction, match setup.
+- **Dependencies:** G5, G11, G12, G14.
+- **Acceptance:** complete documented screen flow navigable; vs mode 6 teams; M-rows updated.
+- **Automated tests:** menu navigation state tests; mode-config validation; scene-flow replay.
+- **Native acceptance:** menu flow vs reference (owner).
+
+### G16 — Penalty shootouts
+- **Scope:** PK mode (alternating kicks, 8s timer, shooter/keeper), 1P vs CPU / 2P, conditions
+  select, league tie-break PK, rounds/sudden-death (measured).
+- **Dependencies:** G7, G15; **measurement queue** PK rules.
+- **Acceptance:** PK playable per documented rules; PK-rows updated.
+- **Automated tests:** PK turn-order tests; 8s timer tests; sudden-death replay; scoring tests.
+- **Native acceptance:** PK feel vs reference (owner).
+
+### G17 — Championship campaign
+- **Scope:** league vs 12 nations, points-per-win table, qualification gate (resolved), cup
+  bracket → final Italy, passwords (encode/decode), travel intros, standings.
+- **Dependencies:** G13, G15, G16; **measurement queue #8**; conflicts #2 resolution.
+- **Acceptance:** full campaign completable; gate/bracket match measured values; T-rows updated.
+- **Automated tests:** points-table tests; qualification gate tests; bracket progression replay;
+  password round-trip tests.
+- **Native acceptance:** full campaign playthrough (owner).
+
+### G18 — Local multiplayer
+- **Scope:** 2–4 player input mapping, league 2P keeper, vs P3/P4 keepers, multitap, SELECT-on-3
+  absolute pause, co-op control sharing.
+- **Dependencies:** G1 input model, G15, G16; **measurement queue** input mapping; conflict #3.
+- **Acceptance:** up to 4 players per documented mode rules; MP-rows updated.
+- **Automated tests:** multi-input ordering/determinism tests; per-mode player-count tests;
+  pause behavior tests.
+- **Native acceptance:** 4-player session on real controllers/multitap (owner).
+
+### G19 — Final art, audio, balancing & parity validation
+- **Scope:** original/licensed pixel art (super-deformed proportions), animations (measured frame
+  data), original/licensed audio + SFX, weather/celebration visuals, balancing to measured
+  values, full parity-matrix validation.
+- **Dependencies:** all prior; **measurement queue #9**; no copyrighted assets.
+- **Acceptance:** every matrix row `Verified` with evidence or explicitly documented exception;
+  art/audio original/licensed; AR-rows updated; parity sign-off.
+- **Automated tests:** full-match golden replays across platforms; asset-license check; animation
+  frame-count tests; final regression suite.
+- **Native acceptance:** side-by-side parity playthrough vs original on all 3 OSes (owner).
+
+---
+
+## 5. Workflow
+
+- **One milestone per PR**, titled `G<n>: <milestone>`, opened as **Draft**.
+- **Deterministic replay regression tests** are the primary gate; CI runs headless on 3 OSes.
+- **Independent review** before merge; **no merge without explicit owner approval**.
+- Update `PARITY_MATRIX.md` verification status with evidence links in every PR.
+- Keep changes minimal and direct; no unrequested modern gameplay improvements.
+- Agents stop at Draft PR; they do not merge or start the next milestone without instruction.
+
+## 6. Risk register
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| No original execution / measurement access | All numeric parity Blocked | Owner-provided emulator evidence; provisional constants tagged; measurement queue |
+| Cloudflare-blocked primary sources | Evidence gaps | Exa cache text used; owner to supply DataCrystal RAM map & FAQ PDFs |
+| Conflicting sources (formations, gate, roster, terminology) | Wrong implementation | Conflicts logged; resolve by measurement before `Verified` |
+| Cross-platform float non-determinism | Replay divergence | Fixed-point/integer sim; headless cross-OS hash tests |
+| Scope creep / modern "improvements" | Loss of parity | AGENTS.md hard rules; review gate; parity matrix |
+| Copyrighted asset leakage | Legal | .gitignore ROM/asset dumps; license check in CI; clean-room art/audio |
+| Late multiplayer rework | Rework cost | Input model designed G1/G3 for ≤4 players |
+
+## 7. Recommended G1 scope (do not start without owner approval)
+
+Foundation only: LÖVE 11.5 skeleton; headless deterministic sim core (60 Hz, fixed-point, seeded
+RNG, ordered ≤4-player input model); minimal boot→match scene; data-layer schema + placeholder
+Nekketsu roster; measurement-harness scaffold; GitHub Actions CI (lint + headless determinism
+tests on Linux/macOS/Windows); `.gitignore` excluding ROMs/asset dumps. **No gameplay systems
+beyond the placeholder loop.** Acceptance: identical state hash across runs/OSes; CI green;
+build launches on all three platforms.
+
+## 8. G0 completion status
+
+- Deliverables written: `MASTER_PLAN.md`, `REFERENCE_SPEC.md`, `PARITY_MATRIX.md`,
+  `REFERENCE_SOURCES.md`, `AGENTS.md`.
+- Research classified; conflicts logged; measurement strategy + owner-evidence blockers documented.
+- **No gameplay implemented. G1 not started. Nothing merged.**

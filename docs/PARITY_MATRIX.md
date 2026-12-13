@@ -1,0 +1,245 @@
+# GOL4 — Parity Matrix
+
+Tracks every original feature against its reference evidence, confidence, implementation
+milestone, and verification status. This is the single source of truth for parity claims.
+
+**Rules**
+- **Class** = evidence classification of the *reference finding* (VERIFIED / DOCUMENTED /
+  ESTIMATED / UNKNOWN — see `REFERENCE_SOURCES.md`). It is NOT a claim that GOL4 matches yet.
+- **Confidence** = how well the sources agree (High = multiple corroborating sources;
+  Medium = single reliable source or minor conflicts; Low = conflicting/uncertain).
+- **Verification** = status of *GOL4 parity verification*. As of G0 everything is
+  `Not started`. A feature may only move to `Verified` when measured against the original
+  (emulator/native) with evidence linked. `Provisional` = implemented with ESTIMATED constants,
+  not yet parity-confirmed.
+- No feature is `Verified` at G0. The original has not been executed here.
+
+Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awaiting measurement).
+
+## 1. Modes & screen flow
+
+| ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
+|---|---|---|---|---|---|---|
+| M-01 | Three main modes (League / Match / PK) | S1,S4,S6 | DOCUMENTED | High | G15,G17,G16 | Not started |
+| M-02 | Title screen practice (control Kunio) | S5 | DOCUMENTED | Medium | G15 | Not started |
+| M-03 | Menu confirm = A; START/SELECT pause | S1,S5 | DOCUMENTED | High | G1,G15 | Not started |
+| M-04 | Player-count selection per mode | S1,S4,S6 | DOCUMENTED | High | G15,G18 | Not started |
+| M-05 | Difficulty Easy/Normal/Hard | S1,S6,S11 | DOCUMENTED | High | G13,G15 | Not started |
+| M-06 | League password continue/encode | S1,S3,S4 | DOCUMENTED | Medium | G17 | Not started |
+| M-07 | Match conditions screen (stadium/surface/condition) | S1 | DOCUMENTED | High | G15 | Not started |
+| M-08 | Weather submenu (↓ from conditions) | S1 | DOCUMENTED | High | G15,G12 | Not started |
+| M-09 | 2×2-min halves + variable stoppage; clock never stops | S7,S8 | DOCUMENTED | Medium | G5,G17 | Not started |
+| M-10 | Stoppage-time formula | S7,S8 | UNKNOWN | Low | G5 | Blocked (measure) |
+| M-11 | League tie → PK overtime | S4 | DOCUMENTED | Medium | G16,G17 | Not started |
+
+## 2. Pitch & camera
+
+| ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
+|---|---|---|---|---|---|---|
+| P-01 | Side-scrolling pitch larger than screen | S14,S17 | DOCUMENTED | High | G2 | Not started |
+| P-02 | Pitch length/width, goal/area dimensions | — | UNKNOWN | Low | G2 | Blocked (measure) |
+| P-03 | Coordinate system / axes / depth model | — | UNKNOWN | Low | G2 | Blocked (measure) |
+| P-04 | Camera scroll logic & clamping | S14 | UNKNOWN | Low | G2 | Blocked (measure) |
+| P-05 | Native render target 256×240 | hardware | ESTIMATED | Medium | G1,G2 | Not started |
+| P-06 | Boundaries / throw-in / corner geometry | S7 | UNKNOWN | Low | G2,G5 | Blocked (measure) |
+
+## 3. Movement
+
+| ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
+|---|---|---|---|---|---|---|
+| MV-01 | 8-dir walk | S1,S4,S10 | DOCUMENTED | High | G3 | Not started |
+| MV-02 | Dash (double-tap direction) | S4,S9,S10 | DOCUMENTED | High | G3 | Not started |
+| MV-03 | Hustle/hyper-dash (double-tap again) | S4,S9,S11 | DOCUMENTED | High | G3 | Not started |
+| MV-04 | Jump (A+B), directional/dashing jump | S1,S4,S9 | DOCUMENTED | High | G3 | Not started |
+| MV-05 | Double jump (A+B ×2) | S1 | DOCUMENTED | Low | G3 | Blocked (confirm) |
+| MV-06 | Lane shift u/d while dashing | S4 | DOCUMENTED | Medium | G3 | Not started |
+| MV-07 | Crouch / get-up state | S4 | DOCUMENTED | Medium | G3,G8 | Not started |
+| MV-08 | Ground crawl (hold dir after dive) | S9,S10,S11 | DOCUMENTED | Medium | G8,G9 | Not started |
+| MV-09 | Ball-riding movement | S9,S10,S17 | DOCUMENTED | Medium | G4,G9 | Not started |
+| MV-10 | Piggyback/combine movement | S9,S10,S17 | DOCUMENTED | Medium | G9 | Not started |
+| MV-11 | Run ranks A–D + surface×weather speed table | S2,S6 | DOCUMENTED | Medium | G3,G13 | Not started |
+| MV-12 | Speeds/accel/jump gravity/tap windows (numbers) | — | UNKNOWN | Low | G3 | Blocked (measure) |
+
+## 4. Controls (context-sensitive)
+
+| ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
+|---|---|---|---|---|---|---|
+| C-01 | With-ball ground: A pass / B shoot / lifts / jumps | S1,S4,S9,S10 | DOCUMENTED | High | G4,G5 | Not started |
+| C-02 | Aerial: pass/shoot/header/flip | S4,S9 | DOCUMENTED | High | G9 | Not started |
+| C-03 | Free-ball actions + diving header | S4,S9,S10 | DOCUMENTED | High | G4,G9 | Not started |
+| C-04 | Teammate commands (A pass / B shoot / hold tackle) | S4,S9,S10,S11 | DOCUMENTED | High | G6 | Not started |
+| C-05 | Opponent near: slide/shoulder/dropkick | S4,S9 | DOCUMENTED | High | G8 | Not started |
+| C-06 | Opponent far: cut/block commands | S9,S10 | DOCUMENTED | Medium | G6 | Not started |
+| C-07 | Ball-in-flight tornado/flip/dive | S4,S11 | DOCUMENTED | Medium | G9 | Not started |
+| C-08 | On-ball / on-teammate action sets | S4,S9,S10 | DOCUMENTED | Medium | G9 | Not started |
+| C-09 | Keeper control set | S4,S9,S10 | DOCUMENTED | High | G7 | Not started |
+| C-10 | Input windows / reach / context thresholds (numbers) | — | UNKNOWN | Low | G3,G4,G8 | Blocked (measure) |
+
+## 5. Ball
+
+| ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
+|---|---|---|---|---|---|---|
+| B-01 | Ground/aerial ball states, float/lift | S4,S9 | DOCUMENTED | High | G4 | Not started |
+| B-02 | Only keeper catches by touch | S4 | DOCUMENTED | High | G4,G7 | Not started |
+| B-03 | Pass/shoot speeds scale with stats | S4 | DOCUMENTED | Medium | G4,G13 | Not started |
+| B-04 | Wet ball (blue) slows; mass grows in water | S4,S8 | DOCUMENTED | Medium | G4,G11,G12 | Not started |
+| B-05 | Electrified ball shocks airborne players | S4,S8 | DOCUMENTED | Medium | G4,G12 | Not started |
+| B-06 | Sand buries ball; always slow | S1,S4 | DOCUMENTED | High | G4,G11 | Not started |
+| B-07 | Puddle slip / mud swallow | S1,S8 | DOCUMENTED | Medium | G11,G12 | Not started |
+| B-08 | Physics constants (gravity/bounce/friction/drag) | — | UNKNOWN | Low | G4 | Blocked (measure) |
+| B-09 | Possession pickup radius / dribble cadence | — | UNKNOWN | Low | G4 | Blocked (measure) |
+
+## 6. Goalkeeper & rules
+
+| ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
+|---|---|---|---|---|---|---|
+| GK-01 | Keeper immune to direct attacks; sends attackers flying | S4 | DOCUMENTED | High | G7,G8 | Not started |
+| GK-02 | Keeper catch/block/withstand model | S4 | DOCUMENTED | Medium | G7 | Not started |
+| GK-03 | Keeper sortie option (always/sometimes/never) | S1,S4 | DOCUMENTED | High | G7,G14 | Not started |
+| GK-04 | No referee / no fouls | S7,S8 | DOCUMENTED | High | G5 | Not started |
+| GK-05 | Set pieces: throw-in / corner / penalty | S7 | DOCUMENTED | Medium | G5,G16 | Not started |
+| GK-06 | Own-area violent-retention penalty | S7,S8 | DOCUMENTED | Low | G5,G7 | Blocked (confirm trigger) |
+| GK-07 | Goal detection / keeper AI frames / hitboxes | — | UNKNOWN | Low | G7 | Blocked (measure) |
+
+## 7. Combat
+
+| ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
+|---|---|---|---|---|---|---|
+| CB-01 | Slide tackle steals ball | S4,S9 | DOCUMENTED | High | G8 (min G5) | Not started |
+| CB-02 | Shoulder/elbow tackle; strength decides | S4,S2 | DOCUMENTED | High | G8 | Not started |
+| CB-03 | Drop kick (Jump+A) | S4 | DOCUMENTED | Medium | G8 | Not started |
+| CB-04 | Knockdown/stun + recovery (few seconds) | S7,S4 | DOCUMENTED | Medium | G8 | Not started |
+| CB-05 | Cameroon body-stops ball | S2 | DOCUMENTED | Low | G8,G13 | Not started |
+| CB-06 | Lightning stun | S4,S8 | DOCUMENTED | Medium | G8,G12 | Not started |
+| CB-07 | Knockdown frames / hitboxes / strength formula | — | UNKNOWN | Low | G8 | Blocked (measure) |
+
+## 8. Headers / overhead / special moves
+
+| ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
+|---|---|---|---|---|---|---|
+| SM-01 | Diving header | S4,S9,S10 | DOCUMENTED | High | G9 | Not started |
+| SM-02 | Overhead/flip kick | S4,S9,S10 | DOCUMENTED | High | G9 | Not started |
+| SM-03 | Aerial header shot | S4 | DOCUMENTED | High | G9 | Not started |
+| SM-04 | Tornado kick (universal) | S4,S11 | DOCUMENTED | Medium | G9 | Not started |
+| SM-05 | Double-team flip kick (strongest) | S4,S5 | DOCUMENTED | Medium | G9 | Not started |
+| SM-06 | Move ID table 00–12,FF + ownership | S4,S9 | DOCUMENTED | High | G9,G13 | Not started |
+| SM-07 | MortalDrible / ExplosiveAtk / Drill / TripleAccel / Tsubame / TornadoPunch inputs | S4,S11 | DOCUMENTED | Medium | G9 | Not started |
+| SM-08 | Per-move frames/hitboxes/damage/paths | — | UNKNOWN | Low | G9 | Blocked (measure) |
+
+## 9. Special shots
+
+| ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
+|---|---|---|---|---|---|---|
+| SS-01 | Special shot: jump apex + B, no direction | S4,S11,S12 | DOCUMENTED | High | G10 | Not started |
+| SS-02 | Alternate directional shot (universal) | S4 | DOCUMENTED | Medium | G10 | Not started |
+| SS-03 | Super/Power shot sequences (S2) | S2 | DOCUMENTED | Medium | G10 | Not started |
+| SS-04 | Hyper Shoot (electrified, high contact) | S9,S11 | DOCUMENTED | Low | G10 | Blocked (mapping) |
+| SS-05 | Difficulty affects success (Easy none; Hard Tsubame-only 100%) | S6,S11 | DOCUMENTED | Medium | G10,G13 | Not started |
+| SS-06 | Teammate special via hold B | S9,S11 | DOCUMENTED | Medium | G6,G10 | Not started |
+| SS-07 | Net-tear on angled super shot | S8 | DOCUMENTED | Low | G10,G19 | Not started |
+| SS-08 | Keeper blind-spot glitch | S3 | DOCUMENTED | Low | G7,G10 | Not started |
+| SS-09 | Apex window / probability / projectile constants | — | UNKNOWN | Low | G10 | Blocked (measure) |
+
+## 10. AI / formations / commands
+
+| ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
+|---|---|---|---|---|---|---|
+| AI-01 | Control one captain; others AI | S6,S17 | DOCUMENTED | High | G6 | Not started |
+| AI-02 | Formations 2-1-2 / 1-2-2 / 2-2-1 | S1,S2,S16 | DOCUMENTED | High | G6,G14 | Not started (conflict #1 resolved provisionally) |
+| AI-03 | Free position reassignment + suitability face | S4,S7 | DOCUMENTED | Medium | G14 | Not started |
+| AI-04 | Strategy options (offense/defense/keeper) | S1,S4,S5 | DOCUMENTED | Medium | G6,G14 | Not started |
+| AI-05 | Play-zone ranks A–D roaming | S2 | DOCUMENTED | Medium | G6,G13 | Not started |
+| AI-06 | Per-team tendencies (side preference, moves) | S2,S6 | DOCUMENTED | Medium | G6,G13 | Not started |
+| AI-07 | AI decision weights / positioning / command latency | — | UNKNOWN | Low | G6 | Blocked (measure) |
+
+## 11. Attributes / personalities
+
+| ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
+|---|---|---|---|---|---|---|
+| AT-01 | Four stats: Power/Shoot/Defense/Run-type | S4,S6 | DOCUMENTED | High | G13 | Not started |
+| AT-02 | Nekketsu roster values (transcribed) | S2,S4 | DOCUMENTED | Medium | G13 | Not started (conflict #5; verify RAM) |
+| AT-03 | Opponent rosters + super/power shot power | S2 | DOCUMENTED | Medium | G13 | Not started |
+| AT-04 | Personalities (obedient/stubborn/disobedient/uncertain) | S2 | DOCUMENTED | High | G6,G13 | Not started |
+| AT-05 | Mood index 0–15 @ RAM 0x05d0 + faces | S4 | DOCUMENTED | Medium | G13,G14 | Not started |
+| AT-06 | Likes/hates per player | S2 | DOCUMENTED | Medium | G13,G14 | Not started |
+| AT-07 | Stat→behavior formulas / mood curve / obedience probs | S4 (explicitly unknown) | UNKNOWN | Low | G6,G8,G13 | Blocked (measure) |
+
+## 12. Surfaces & weather
+
+| ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
+|---|---|---|---|---|---|---|
+| W-01 | Surfaces grass/dirt/sand + humidity 0–4 | S1 | DOCUMENTED | High | G11 | Not started |
+| W-02 | Sand = Guinea only, no rain, buries ball | S1,S4 | DOCUMENTED | High | G11 | Not started |
+| W-03 | Ground condition Great→Terrible | S1,S4 | DOCUMENTED | High | G11,G15 | Not started |
+| W-04 | Weather menu options (rain/wind/dir/storm/tornado) | S1 | DOCUMENTED | High | G12,G15 | Not started |
+| W-05 | Wind affects ball flight + movement | S4,S8 | DOCUMENTED | High | G12 | Not started |
+| W-06 | Rain accumulates water; puddles/mud | S1,S8 | DOCUMENTED | Medium | G12 | Not started |
+| W-07 | Lightning stun + electrify ball + water conduction | S4,S8,S1 | DOCUMENTED | Medium | G12 | Not started |
+| W-08 | Tornado suction + toss out of play | S4,S8 | DOCUMENTED | Medium | G12 | Not started |
+| W-09 | Weather/surface numeric constants | — | UNKNOWN | Low | G11,G12 | Blocked (measure) |
+
+## 13. Teams & progression
+
+| ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
+|---|---|---|---|---|---|---|
+| T-01 | 13 teams (Nekketsu + 12), 4 continents | S1,S2,S4,S6 | DOCUMENTED | High | G13 | Not started (conflict #4 resolved) |
+| T-02 | Points-per-win by difficulty/team | S1 | DOCUMENTED | Medium | G17 | Not started |
+| T-03 | Qualification gate (wins/points) | S1,S4,S7,S8 | DOCUMENTED | Low | G17 | Blocked (conflict #2) |
+| T-04 | Cup bracket → final vs Italy | S4,S7 | DOCUMENTED | Low | G17 | Blocked (confirm) |
+| T-05 | Cup password FF7 859 34D7 | S3 | DOCUMENTED | Medium | G17 | Not started |
+| T-06 | Vs mode 6-team restriction | S4,S6 | DOCUMENTED | High | G15,G18 | Not started |
+| T-07 | Per-team victory celebrations | S6 | DOCUMENTED | Medium | G13,G19 | Not started |
+| T-08 | Travel intro animations (boat/plane) | S7 | DOCUMENTED | Low | G17,G19 | Not started |
+| T-09 | Password encoding algorithm | — | UNKNOWN | Low | G17 | Blocked (measure) |
+
+## 14. Locker room / management
+
+| ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
+|---|---|---|---|---|---|---|
+| L-01 | Locker room menu structure | S1 | DOCUMENTED | High | G14 | Not started |
+| L-02 | Strategy editing per half | S1,S4,S7 | DOCUMENTED | High | G14 | Not started |
+| L-03 | Talk/salary/phones/player-data | S1 | DOCUMENTED | Medium | G14 | Not started |
+| L-04 | Gifts/items mood deltas (hex table) | S1 | DOCUMENTED | Medium | G14 | Not started |
+| L-05 | Music select + sound test | S1,S3 | DOCUMENTED | Medium | G14,G19 | Not started |
+| L-06 | No changes during a half | S7 | DOCUMENTED | High | G14 | Not started |
+| L-07 | Mood delta math / reward formula / call contents | — | UNKNOWN | Low | G14 | Blocked (measure) |
+
+## 15. PK & multiplayer
+
+| ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
+|---|---|---|---|---|---|---|
+| PK-01 | Alternating kicks, 8s per turn | S4 | DOCUMENTED | Medium | G16 | Not started |
+| PK-02 | PK 1P vs CPU / 2P versus; conditions select | S1,S4 | DOCUMENTED | High | G16 | Not started |
+| PK-03 | PK rounds / sudden death / shooter order | — | UNKNOWN | Low | G16 | Blocked (measure) |
+| MP-01 | League 1–2 (2P keeper) | S1,S6 | DOCUMENTED | High | G18 | Not started |
+| MP-02 | Match 2–4 (P3/P4 keepers) | S1,S4,S6 | DOCUMENTED | High | G18 | Not started (conflict #3) |
+| MP-03 | Multitap; SELECT-on-3 absolute pause | S3 | DOCUMENTED | Medium | G18 | Not started |
+| MP-04 | Input mapping for 4 controllers | — | UNKNOWN | Low | G18 | Blocked (measure) |
+
+## 16. Art / animation / audio
+
+| ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
+|---|---|---|---|---|---|---|
+| AR-01 | Super-deformed proportions, distinct faces | S7 | DOCUMENTED | Medium | G19 | Not started |
+| AR-02 | Sprite reuse from Downtown Nekketsu | S7 | DOCUMENTED | Low | G19 | Not started (clean-room: do not copy) |
+| AR-03 | Weather/surface visual effects | S1,S8 | DOCUMENTED | Medium | G11,G12,G19 | Not started |
+| AR-04 | Selectable BGM; composers Sawa/Urabe | S1,S6 | DOCUMENTED | Medium | G19 | Not started (original audio only) |
+| AR-05 | Sprite px sizes / palettes / frame counts / durations | — | UNKNOWN | Low | G19 | Blocked (measure) |
+| AR-06 | SFX/BGM track list & tempos | — | UNKNOWN | Low | G19 | Blocked (measure) |
+
+---
+
+## Summary
+
+- **Total tracked features:** 100+ across 16 areas.
+- **VERIFIED:** 0 (no original execution yet).
+- **DOCUMENTED:** majority of behavioral/structural features (High/Medium confidence).
+- **UNKNOWN / Blocked:** all numeric constants, formulas, frame data, and the conflicting
+  gates (qualification, stoppage, special-shot mapping). These require the measurement
+  pipeline before any `Verified` status.
+- **Conflicts logged:** #1 formations, #2 qualification, #3 player count, #4 roster,
+  #5 stat transcription, #6 shot terminology (see `REFERENCE_SOURCES.md`).
+
+**Next action for parity:** stand up the measurement harness (`MASTER_PLAN.md`), obtain
+owner-provided emulator evidence for the Blocked rows, then promote rows to `Provisional`
+as implemented and to `Verified` only with recorded measurement evidence.
