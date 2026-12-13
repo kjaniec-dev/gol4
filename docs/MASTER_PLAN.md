@@ -388,3 +388,27 @@ input model with edges), data schemas + placeholder Nekketsu roster, measurement
 harness scaffold (capture/import/compare + evidence metadata), `make test/check/run`,
 GitHub-hosted CI on 3 OSes with cross-platform hash gate and Linux LÖVE smoke.
 No production gameplay; no G2 work. See the G1 Draft PR for test totals and evidence.
+
+## 11. G1 acceptance & G2 status (2026-12-13)
+
+**G1 merged:** squash `0c82066e673eac1fe7917b4b961578dbdadf4cda` (PR #2 at owner-approved HEAD
+`d51763b3`). Independent review APPROVED; CI at that HEAD all green.
+
+**G1 owner macOS native acceptance (truthful record):** launch/boot PASS; window resize &
+centering PASS; fullscreen PASS; movement PASS; A/B PASS; pause/resume PASS; state hash
+`4cdd790a` PASS; player rendering visually acceptable; text rendering somewhat pixelated —
+accepted for G1, revisit during UI art; **gamepad NOT TESTED (non-blocking)**. No gamepad or
+perfect-Retina-text verification is claimed. Linux/Windows rely on documented CI evidence only
+(amendment 3).
+
+**G2 (this branch, `g2/pitch-camera`):** pitch world + playable boundaries + perspective
+projection + deterministic scrolling camera (sim-side, in the canonical hash); original
+procedural pixel-art pitch (striped grass, markings, grid-net goals, stands/crowd), original
+16×24 SD player sprites + shadows, depth sorting with goal occlusion; placeholder HUD band.
+Geometry is PROVISIONAL (ESTIMATED); presentation character DOCUMENTED screenshot-measured
+(REFERENCE_SPEC §2). Tests: pitch/geometry, camera follow/dead-zone/clamp/jitter/pause,
+projection round-trip, depth/occlusion, sprite data, plus a new `g2-scroll` golden replay with
+a golden camera-offset trace. G1 replay goldens regenerated (world grew; serialization v2 adds
+camera): g1-smoke `8267f5ce`, g1-four-player `3c01d2b9`, g2-scroll `921a6ce0`. Visual evidence:
+`love . --shots` PNGs (left/mid/right goal, scroll frames, window sizes, stands). No ball
+physics, AI, rules, combat, or full movement (G3+). Draft PR; awaiting review + owner approval.

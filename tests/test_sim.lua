@@ -87,14 +87,14 @@ return {
     T.eq(w.tick, 1)
     T.eq(w.players[1].x, fx.add(x0, sim.SPEED))
   end },
-  { name = "sim: positions clamp to provisional bounds", fn = function()
+  { name = "sim: positions clamp to the pitch playable boundary", fn = function()
     local w = sim.new({ seed = 1, players = 1 })
     for _ = 1, 1000 do sim.step(w, { input.mask({ "left", "up" }) }) end
-    T.eq(w.players[1].x, 0)
-    T.eq(w.players[1].y, 0)
+    T.eq(w.players[1].x, sim.X_MIN)
+    T.eq(w.players[1].y, sim.Y_MIN)
     for _ = 1, 1000 do sim.step(w, { input.mask({ "right", "down" }) }) end
-    T.eq(w.players[1].x, fx.from_int(255))
-    T.eq(w.players[1].y, fx.from_int(239))
+    T.eq(w.players[1].x, sim.X_MAX)
+    T.eq(w.players[1].y, sim.Y_MAX)
   end },
   { name = "sim: step validates input count and masks", fn = function()
     local w = sim.new({ seed = 1, players = 2 })

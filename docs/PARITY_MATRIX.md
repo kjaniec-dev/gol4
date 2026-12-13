@@ -36,12 +36,12 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 
 | ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
 |---|---|---|---|---|---|---|
-| P-01 | Side-scrolling pitch larger than screen | S14,S17 | DOCUMENTED | High | G2 | Not started |
-| P-02 | Pitch length/width, goal/area dimensions | — | UNKNOWN | Low | G2 | Blocked (measure) |
-| P-03 | Coordinate system / axes / depth model | — | UNKNOWN | Low | G2 | Blocked (measure) |
-| P-04 | Camera scroll logic & clamping | S14 | UNKNOWN | Low | G2 | Blocked (measure) |
-| P-05 | Native render target 256×240 | hardware | ESTIMATED | Medium | G1,G2 | Provisional (G1: 256×240 integer-scaled canvas, `src/render/screen.lua`; confirm by measurement in G2) |
-| P-06 | Boundaries / throw-in / corner geometry | S7 | UNKNOWN | Low | G2,G5 | Blocked (measure) |
+| P-01 | Side-scrolling pitch larger than screen | S14,S17 | DOCUMENTED | High | G2 | Provisional (G2: 512×224 world + scrolling camera; dynamic scroll feel unmeasured) |
+| P-02 | Pitch length/width, goal/area dimensions | S1 gallery (stills) | ESTIMATED | Low | G2 | Provisional (G2 geometry tagged ESTIMATED; exact dims Blocked on measurement) |
+| P-03 | Coordinate system / axes / depth model | S1 gallery (stills) | DOCUMENTED | Medium | G2 | Provisional (G2: world↔screen projection + perspective lean screenshot-measured; origin/axes unmeasured) |
+| P-04 | Camera scroll logic & clamping | S14,S1 gallery | UNKNOWN | Low | G2 | Provisional (G2: dead-zone follow + clamp implemented & replay-tested; logic/speed Blocked on measurement) |
+| P-05 | Native render target 256×240 | hardware,S1 gallery | DOCUMENTED | Medium | G1,G2 | Provisional (256×240 integer-scaled canvas; screenshot-measured full frame; confirm by emulator) |
+| P-06 | Boundaries / throw-in / corner geometry | S7,S1 gallery | UNKNOWN | Low | G2,G5 | Provisional (G2: playable goal-line box + clamping; throw-in/corner geometry G5, Blocked) |
 
 ## 3. Movement
 
@@ -220,11 +220,11 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 
 | ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
 |---|---|---|---|---|---|---|
-| AR-01 | Super-deformed proportions, distinct faces | S7 | DOCUMENTED | Medium | G19 | Not started |
+| AR-01 | Super-deformed proportions, distinct faces | S7,S1 gallery | DOCUMENTED | Medium | G19 (min G2) | Provisional (G2: original 16×24 SD sprite + shadow; faces/animation G3/G19) |
 | AR-02 | Sprite reuse from Downtown Nekketsu | S7 | DOCUMENTED | Low | G19 | Not started (clean-room: do not copy) |
 | AR-03 | Weather/surface visual effects | S1,S8 | DOCUMENTED | Medium | G11,G12,G19 | Not started |
 | AR-04 | Selectable BGM; composers Sawa/Urabe | S1,S6 | DOCUMENTED | Medium | G19 | Not started (original audio only) |
-| AR-05 | Sprite px sizes / palettes / frame counts / durations | — | UNKNOWN | Low | G19 | Blocked (measure) |
+| AR-05 | Sprite px sizes / palettes / frame counts / durations | S1 gallery (stills) | ESTIMATED | Low | G19 | Provisional (G2: ≈16×24 sprite screenshot-measured; frame counts/durations Blocked) |
 | AR-06 | SFX/BGM track list & tempos | — | UNKNOWN | Low | G19 | Blocked (measure) |
 
 ---
@@ -248,3 +248,11 @@ as implemented and to `Verified` only with recorded measurement evidence.
 synthetic fixtures only; no reference measurements performed yet). G1 adds foundation
 only — the sole verification change is P-05 → `Provisional` (256×240 canvas implemented,
 still ESTIMATED until measured). No gameplay parity is claimed by G1.
+
+**G2 note (2026-12-13):** pitch & camera implemented with **provisional (ESTIMATED)** geometry
+and a deterministic scrolling camera; P-01..P-06 and AR-01/AR-05 move to `Provisional`.
+Presentation character (256×240, ≈188-row playfield + HUD band, 8-row dither mowing bands,
+perspective lean, grid-net goals, ≈16×24 SD sprites) is **DOCUMENTED screenshot-measured**
+from S1 gallery stills via `tools/measure_pitch.py`; it is NOT VERIFIED (no emulator run).
+All dynamic constants (pitch length, dead zone, scroll speed, vertical range) remain
+UNKNOWN/ESTIMATED pending measurement queue #1. No parity is claimed.

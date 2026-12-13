@@ -20,11 +20,12 @@ local function gol4(ticks)
 end
 
 -- Reference frames 0..n-1 at exact 60 fps: frame f aligns to tick f+1,
--- where the GOL4 placeholder is at x = 64 + (f+1) px, y = 120 px.
+-- where the GOL4 placeholder is at x = 256 + (f+1) px, y = 112 px (G2 pitch
+-- centre start; regenerated with the G2 world change).
 local function ref_records(n)
   local rows = {}
   for f = 0, n - 1 do
-    rows[#rows + 1] = { frame = f, state = { p1_x = 65 + f, p1_y = 120 } }
+    rows[#rows + 1] = { frame = f, state = { p1_x = 257 + f, p1_y = 112 } }
   end
   return rows
 end
@@ -45,7 +46,7 @@ end
 return {
   { name = "compare: REGRESSION sparse coverage must not PASS (F-02)", fn = function()
     local gh, gr = gol4(60)
-    local sparse = { { frame = 30, state = { p1_x = 95, p1_y = 120 } } }
+    local sparse = { { frame = 30, state = { p1_x = 287, p1_y = 112 } } }
     local report = run(sparse, gh, gr)
     T.ok(not report.pass, "one matching sample out of 60 frames must not PASS")
     T.eq(report.missing_frames, 59)
@@ -158,7 +159,7 @@ return {
   end },
   { name = "compare: explicit partial mode never qualifies as a parity PASS", fn = function()
     local gh, gr = gol4(60)
-    local sparse = { { frame = 30, state = { p1_x = 95, p1_y = 120 } } }
+    local sparse = { { frame = 30, state = { p1_x = 287, p1_y = 112 } } }
     local report = run(sparse, gh, gr, { allow_partial = true })
     T.ok(not report.pass, "partial comparison must not be a parity PASS")
     T.eq(report.partial, true)

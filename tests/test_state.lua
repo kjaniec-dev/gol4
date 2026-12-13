@@ -23,15 +23,17 @@ return {
   { name = "state: canonical serialization of a known world", fn = function()
     local w = sim.new({ seed = 0, players = 1 })
     sim.step(w, { 0 })
-    local expected = "gol4-state-v1\n"
+    -- G2: pitch-centre start + camera in canonical state (format v2).
+    local expected = "gol4-state-v2\n"
       .. "tick=1\npaused=0\nrng=0\nplayers=1\n"
-      .. "p1.x=16384\np1.y=30720\np1.mask=0\n"
+      .. "p1.x=65536\np1.y=28672\np1.mask=0\n"
+      .. "cam.x=65536\ncam.y=4608\n"
     T.eq(state.serialize(w), expected)
   end },
   { name = "state: canonical hash golden for known world", fn = function()
     local w = sim.new({ seed = 0, players = 1 })
     sim.step(w, { 0 })
-    T.eq(state.hash(w), "44521bd2")
+    T.eq(state.hash(w), "ef90fb5b")
   end },
   { name = "state: serialization is integer-only and order-stable", fn = function()
     local w = sim.new({ seed = 7, players = 4 })
@@ -40,7 +42,7 @@ return {
     local s2 = state.serialize(w)
     T.eq(s1, s2)
     for line in s1:gmatch("[^\n]+") do
-      if line ~= "gol4-state-v1" then
+      if line ~= "gol4-state-v2" then
         T.ok(line:match("=%-?%d+$"), "non-integer value in line: " .. line)
       end
     end

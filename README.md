@@ -3,8 +3,8 @@
 Faithful clean-room recreation of the gameplay of *Kunio-kun no Nekketsu
 Soccer League* (Famicom, 1993) — "Goal 3". **Parity is the spec**; see
 `AGENTS.md` for the working agreement and `docs/MASTER_PLAN.md` for the
-roadmap. Current milestone: **G1 — project foundation & CI** (no production
-gameplay yet).
+roadmap. Current milestone: **G2 — pitch & camera** (provisional geometry;
+no production gameplay yet).
 
 ## Requirements
 
@@ -19,9 +19,10 @@ make test    # headless deterministic test suite (LuaJIT, no LÖVE needed)
 make check   # lint + syntax check + tests
 make run     # launch the game (love .)
 make smoke   # headless capture of the canonical smoke scenario + state hash
+make shots   # render G2 screenshot evidence to build/shots (needs LÖVE + X)
 ```
 
-Controls (G1 placeholder): arrows = D-pad, Z = A, X = B, Enter = START
+Controls (G2 placeholder movement): arrows = D-pad, Z = A, X = B, Enter = START
 (pause), Right Shift = SELECT; gamepads 1–4 map to players 1–4. F11 toggles
 fullscreen, Esc quits. Short button taps are latched so they always reach the
 simulation. Connect gamepads before starting a match: the player count is
@@ -31,9 +32,11 @@ fixed at match start (full hot-plug/multitap handling is G18).
 
 ```
 src/sim/      deterministic simulation (fixed-point, seeded RNG, 60 Hz, headless)
-src/render/   LÖVE drawing: 256x240 canvas, integer scaling, interpolation
+              + G2 world projection (geom) and scrolling camera (camera)
+src/render/   LÖVE drawing: 256x240 canvas, integer scaling, interpolation;
+              G2 pitch/stadium, original sprites, depth sorting / occlusion
 src/input/    keyboard/gamepad -> logical masks (sim sees ordered masks only)
-src/data/     team/player/attribute/move/surface schemas + G1 placeholders
+src/data/     team/player/attribute/move/surface schemas + G2 pitch geometry
 src/scenes/   boot -> placeholder match
 src/audio/    audio boundary (placeholder; never feeds the sim)
 tests/        headless unit + deterministic replay tests (golden hashes)

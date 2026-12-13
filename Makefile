@@ -4,7 +4,7 @@
 LUA  ?= luajit
 LOVE ?= love
 
-.PHONY: test check lint syntax run smoke clean
+.PHONY: test check lint syntax run smoke shots clean
 
 ## Run the headless deterministic test suite
 test:
@@ -34,6 +34,11 @@ smoke:
 	@mkdir -p build
 	$(LUA) tools/replay.lua --scenario src/smoke.lua \
 		--out build/gol4_smoke.jsonl --hash build/hash_headless.txt
+
+## Render G2 screenshot evidence (requires LÖVE 11.5 + an X server / xvfb)
+shots:
+	@mkdir -p build/shots
+	GOL4_SHOTS_OUT=$(CURDIR)/build/shots $(LOVE) . --shots
 
 clean:
 	rm -rf build

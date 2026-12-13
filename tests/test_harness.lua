@@ -108,8 +108,8 @@ return {
     T.table_eq(vars, { "p1_x", "p1_y" })
     T.eq(#rows, 20)
     T.eq(rows[1].frame, 0)
-    T.eq(rows[1].state.p1_x, 65)
-    T.eq(rows[20].state.p1_x, 84)
+    T.eq(rows[1].state.p1_x, 257)
+    T.eq(rows[20].state.p1_x, 276)
   end },
   { name = "harness: compare passes on matching traces (tolerance 0)", fn = function()
     local gh, gr = trace.capture(cmp_scenario)

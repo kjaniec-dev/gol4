@@ -10,6 +10,10 @@
 local ADDRS = {
   p1_x = 0x0000, -- PROVISIONAL placeholder address — replace after RAM search
   p1_y = 0x0000, -- PROVISIONAL placeholder address — replace after RAM search
+  -- G2 measurement queue #1: camera scroll offsets. Locate via RAM search by
+  -- correlating with visible scroll while frame-stepping a controlled run.
+  cam_x = 0x0000, -- PROVISIONAL placeholder address — replace after RAM search
+  cam_y = 0x0000, -- PROVISIONAL placeholder address — replace after RAM search
 }
 
 -- Refuse to capture with placeholder addresses: apparently valid measurement
@@ -22,13 +26,15 @@ for name, addr in pairs(ADDRS) do
 end
 
 local out = assert(io.open("gol4_reference_capture.csv", "w"))
-out:write("frame,p1_x,p1_y\n")
+out:write("frame,p1_x,p1_y,cam_x,cam_y\n")
 local frame = 0
 
 local function onFrameEnd()
   local x = emu.read(ADDRS.p1_x, emu.memType.cpuDebug)
   local y = emu.read(ADDRS.p1_y, emu.memType.cpuDebug)
-  out:write(string.format("%d,%d,%d\n", frame, x, y))
+  local cx = emu.read(ADDRS.cam_x, emu.memType.cpuDebug)
+  local cy = emu.read(ADDRS.cam_y, emu.memType.cpuDebug)
+  out:write(string.format("%d,%d,%d,%d,%d\n", frame, x, y, cx, cy))
   out:flush()
   frame = frame + 1
 end

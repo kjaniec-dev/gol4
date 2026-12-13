@@ -118,3 +118,16 @@ jobs:
         run: |
           test "$(cat build/smoke_hash.txt)" = "$(cat headless/hash_ubuntu-latest.txt)"
           echo "LÖVE runtime and headless sim agree: $(cat build/smoke_hash.txt)"
+      - name: Capture G2 screenshot evidence (render-only)
+        env:
+          SDL_AUDIODRIVER: dummy
+          SDL_VIDEODRIVER: x11
+          GOL4_SHOTS_OUT: ${{ github.workspace }}/build/shots
+        run: |
+          mkdir -p build/shots
+          xvfb-run -a ./squashfs-root/AppRun . --shots
+      - name: Upload G2 screenshots
+        uses: actions/upload-artifact@v7
+        with:
+          name: g2-screenshots
+          path: build/shots

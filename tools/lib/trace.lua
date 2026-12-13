@@ -23,6 +23,9 @@ function trace.flatten(world)
     s["p" .. p.id .. "_y"] = p.y
     s["p" .. p.id .. "_mask"] = p.mask
   end
+  -- G2: camera offsets are part of the deterministic trace (scroll replays).
+  s.cam_x = world.cam.x
+  s.cam_y = world.cam.y
   return s
 end
 

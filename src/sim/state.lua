@@ -36,7 +36,7 @@ end
 
 function state.serialize(world)
   local lines = {
-    "gol4-state-v1",
+    "gol4-state-v2",
     string.format("tick=%d", world.tick),
     string.format("paused=%d", world.paused and 1 or 0),
     string.format("rng=%d", world.rng.s),
@@ -47,6 +47,9 @@ function state.serialize(world)
     lines[#lines + 1] = string.format("p%d.y=%d", p.id, p.y)
     lines[#lines + 1] = string.format("p%d.mask=%d", p.id, p.mask)
   end
+  -- G2: the scrolling camera is sim state (deterministic scrolling replays).
+  lines[#lines + 1] = string.format("cam.x=%d", world.cam.x)
+  lines[#lines + 1] = string.format("cam.y=%d", world.cam.y)
   return table.concat(lines, "\n") .. "\n"
 end
 

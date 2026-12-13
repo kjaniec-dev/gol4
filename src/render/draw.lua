@@ -1,22 +1,24 @@
--- Placeholder drawing for the G1 boot/match scenes. All shapes are original
--- placeholder art (no extracted or copyrighted assets). Representative pixel
--- art starts arriving incrementally from G2/G3 (see MASTER_PLAN amendments).
--- Render-only: reads sim state, never writes it.
+-- Match / boot drawing (G2). Composes the original procedural pitch, the
+-- depth-sorted entities (players + goal occlusion) and a placeholder HUD band.
+-- Render-only: reads sim state, never writes it. Integer pixel presentation is
+-- preserved by screen.lua; interpolation happens here at render time only.
+
+local pitch = require("src.data.pitch")
+local geom = require("src.sim.geom")
+local depth = require("src.render.depth")
+local pr = require("src.render.pitch")
+local sprites = require("src.render.sprites")
 
 local draw = {}
 
 local font
+local player_images
 
 function draw.init()
   font = love.graphics.newFont(8)
+  pr.init()
+  player_images = sprites.build()
 end
-
-local PLAYER_COLORS = {
-  { 1.0, 1.0, 1.0 },
-  { 1.0, 0.4, 0.4 },
-  { 0.4, 0.7, 1.0 },
-  { 1.0, 0.85, 0.3 },
-}
 
 function draw.boot(elapsed)
   love.graphics.setColor(0.05, 0.05, 0.1)
@@ -24,43 +26,68 @@ function draw.boot(elapsed)
   love.graphics.setColor(1, 1, 1)
   love.graphics.setFont(font)
   love.graphics.printf("GOL4", 0, 100, 256, "center")
-  love.graphics.printf("G1 foundation — booting placeholder match", 0, 120, 256, "center")
+  love.graphics.printf("G2 pitch & camera — booting match", 0, 120, 256, "center")
   local dots = math.floor(elapsed * 4) % 4
   love.graphics.printf(string.rep(".", dots), 0, 136, 256, "center")
 end
 
-function draw.match(world, alpha)
+local function interp(prev, cur, alpha)
+  return prev + (cur - prev) * alpha
+end
+
+local function draw_player(p, cam, alpha)
+  local wx = interp(p.px, p.x, alpha)
+  local wy = interp(p.py, p.y, alpha)
+  local sx, sy = geom.project(wx, wy, cam)
+  local x, y = geom.pixel(sx), geom.pixel(sy)
+  -- basic ground shadow
+  love.graphics.setColor(0, 0, 0, 0.28)
+  love.graphics.ellipse("fill", x, y, 7, 3)
+  local img = player_images[p.id] or player_images[1]
+  love.graphics.setColor(1, 1, 1, 1)
+  love.graphics.draw(img, x - sprites.W / 2, y - sprites.H + 2)
+end
+
+local function draw_hud(world, cam)
+  love.graphics.setColor(0, 0, 0, 1)
+  love.graphics.rectangle("fill", 0, pitch.VIEW_H, pitch.VIEW_W, pitch.HUD_H)
+  love.graphics.setColor(1, 1, 1, 1)
+  love.graphics.rectangle("fill", 0, pitch.VIEW_H - 2, pitch.VIEW_W, 2)
   love.graphics.setFont(font)
-  -- Provisional flat pitch (real geometry is G2, measurement queue #1).
-  love.graphics.setColor(0.10, 0.42, 0.16)
-  love.graphics.rectangle("fill", 0, 0, 256, 240)
-  love.graphics.setColor(1, 1, 1, 0.75)
-  love.graphics.rectangle("line", 8, 20, 240, 212)
-  love.graphics.line(128, 20, 128, 232)
-  love.graphics.circle("line", 128, 126, 24)
-
-  -- Placeholder entities: interpolated between sim ticks (render-only).
-  for _, p in ipairs(world.players) do
-    local x = (p.px + (p.x - p.px) * alpha) / 256
-    local y = (p.py + (p.y - p.py) * alpha) / 256
-    local c = PLAYER_COLORS[p.id] or PLAYER_COLORS[1]
-    love.graphics.setColor(c[1], c[2], c[3])
-    love.graphics.rectangle("fill", x - 4, y - 10, 8, 12)
+  -- placeholder HUD (full score/clock/portraits HUD is G5)
+  for i = 1, #world.players do
+    local kit = sprites.KITS[i] or sprites.KITS[1]
+    love.graphics.setColor(kit.j[1], kit.j[2], kit.j[3], 1)
+    love.graphics.rectangle("fill", 6 + (i - 1) * 12, pitch.VIEW_H + 6, 8, 8)
   end
-
-  -- HUD
-  love.graphics.setColor(1, 1, 1)
-  love.graphics.print(string.format("GOL4 G1 placeholder   tick %d   60 Hz", world.tick), 10, 4)
+  love.graphics.setColor(1, 1, 1, 1)
+  love.graphics.print("GOL4 G2", 6, pitch.VIEW_H + 20)
+  love.graphics.printf(string.format("tick %d", world.tick), 0, pitch.VIEW_H + 6, pitch.VIEW_W, "center")
+  love.graphics.printf(string.format("cam %d,%d", geom.pixel(cam.x), geom.pixel(cam.y)),
+    0, pitch.VIEW_H + 20, pitch.VIEW_W - 6, "right")
   if world.paused then
-    love.graphics.printf("PAUSED (START to resume)", 0, 112, 256, "center")
+    love.graphics.printf("PAUSED (START to resume)", 0, pitch.VIEW_H + 34, pitch.VIEW_W, "center")
   end
-  local ev = {}
-  for _, e in ipairs(world.last_events) do
-    ev[#ev + 1] = string.format("P%d %s %s", e.player, e.button, e.edge)
+end
+
+function draw.match(world, alpha)
+  -- integer-pixel interpolated camera (render-only; sim camera is authoritative)
+  local cam = {
+    x = geom.pixel(interp(world.cam.px, world.cam.x, alpha)) * 256,
+    y = geom.pixel(interp(world.cam.py, world.cam.y, alpha)) * 256,
+  }
+  pr.draw_ground(cam)
+  pr.draw_markings(cam)
+  for _, e in ipairs(depth.build(world)) do
+    if e.kind == "goal_net" then
+      pr.draw_goal(cam, e.side, "back")
+    elseif e.kind == "goal_frame" then
+      pr.draw_goal(cam, e.side, "front")
+    else
+      draw_player(world.players[e.id], cam, alpha)
+    end
   end
-  if #ev > 0 then
-    love.graphics.print(table.concat(ev, "  "), 10, 226)
-  end
+  draw_hud(world, cam)
 end
 
 return draw
