@@ -22,7 +22,7 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 |---|---|---|---|---|---|---|
 | M-01 | Three main modes (League / Match / PK) | S1,S4,S6 | DOCUMENTED | High | G15,G17,G16 | Not started |
 | M-02 | Title screen practice (control Kunio) | S5 | DOCUMENTED | Medium | G15 | Not started |
-| M-03 | Menu confirm = A; START/SELECT pause | S1,S5 | DOCUMENTED | High | G1,G15 | Not started |
+| M-03 | Menu confirm = A; START/SELECT pause | S1,S5 | DOCUMENTED | High | G1,G15 | Not started (G1: START-pause placeholder only; menus are G15) |
 | M-04 | Player-count selection per mode | S1,S4,S6 | DOCUMENTED | High | G15,G18 | Not started |
 | M-05 | Difficulty Easy/Normal/Hard | S1,S6,S11 | DOCUMENTED | High | G13,G15 | Not started |
 | M-06 | League password continue/encode | S1,S3,S4 | DOCUMENTED | Medium | G17 | Not started |
@@ -40,7 +40,7 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 | P-02 | Pitch length/width, goal/area dimensions | — | UNKNOWN | Low | G2 | Blocked (measure) |
 | P-03 | Coordinate system / axes / depth model | — | UNKNOWN | Low | G2 | Blocked (measure) |
 | P-04 | Camera scroll logic & clamping | S14 | UNKNOWN | Low | G2 | Blocked (measure) |
-| P-05 | Native render target 256×240 | hardware | ESTIMATED | Medium | G1,G2 | Not started |
+| P-05 | Native render target 256×240 | hardware | ESTIMATED | Medium | G1,G2 | Provisional (G1: 256×240 integer-scaled canvas, `src/render/screen.lua`; confirm by measurement in G2) |
 | P-06 | Boundaries / throw-in / corner geometry | S7 | UNKNOWN | Low | G2,G5 | Blocked (measure) |
 
 ## 3. Movement
@@ -243,3 +243,8 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 **Next action for parity:** stand up the measurement harness (`MASTER_PLAN.md`), obtain
 owner-provided emulator evidence for the Blocked rows, then promote rows to `Provisional`
 as implemented and to `Verified` only with recorded measurement evidence.
+
+**G1 note (2026-12-13):** the measurement harness scaffold now exists (`tools/`,
+synthetic fixtures only; no reference measurements performed yet). G1 adds foundation
+only — the sole verification change is P-05 → `Provisional` (256×240 canvas implemented,
+still ESTIMATED until measured). No gameplay parity is claimed by G1.

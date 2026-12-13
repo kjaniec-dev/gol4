@@ -175,9 +175,10 @@ Native acceptance**. "Native acceptance" applies where human/hardware comparison
 - **Native acceptance:** ball feel vs reference (owner).
 
 ### G5 — Basic playable match
-- **Scope:** two halves + clock + stoppage (provisional formula), goals/scoring, set pieces
-  (throw-in/corner), no-referee rules, minimal knockdown, win/lose/draw → PK hook, one team vs
-  placeholder AI, score HUD.
+- **Scope:** two halves + clock + stoppage (provisional formula), goals/scoring
+  (incl. minimal goal detection and a minimal placeholder goalkeeper per §9 amendment 2;
+  full keeper mechanics remain G7), set pieces (throw-in/corner), no-referee rules,
+  minimal knockdown, win/lose/draw → PK hook, one team vs placeholder AI, score HUD.
 - **Dependencies:** G2–G4.
 - **Acceptance:** a full match is playable end-to-end deterministically; scoring works; clock
   never stops; draw triggers PK hook; M/GK rows updated.
@@ -355,3 +356,35 @@ build launches on all three platforms.
   `REFERENCE_SOURCES.md`, `AGENTS.md`.
 - Research classified; conflicts logged; measurement strategy + owner-evidence blockers documented.
 - **No gameplay implemented. G1 not started. Nothing merged.**
+- *(Superseded: G0 approved and squash-merged as `842c386`; G1 implemented on `g1/foundation`.)*
+
+## 9. Amendments (owner-approved at G1, 2026-12-13)
+
+Concise refinements to the roadmap above; not a separate documentation milestone:
+
+1. **Art arrives incrementally from G2/G3.** Representative original pixel art and
+   animations are introduced with the milestones that need them (pitch, movement,
+   ball, …); visual work is not deferred wholesale to G19. G19 remains the final
+   art/audio/balancing and parity-validation pass.
+2. **G5 includes minimal goal detection and goalkeeper behavior.** Enough to make a
+   basic playable match honest (goals must be detectable and a keeper must exist);
+   the full goalkeeper mechanics remain G7.
+3. **Native owner acceptance is performed on macOS.** Linux/Windows rely on
+   explicitly documented CI evidence (headless tests + cross-platform hashes; Linux
+   LÖVE smoke) until native builds are available. CI never claims native launch on
+   platforms where only headless tests ran.
+4. **Automated reference measurements are preferred** over manual frame counting
+   (emulator Lua scripting scaffolds in `tools/emulator/`; harness in `tools/`).
+5. **Missing RAM maps are not absolute blockers.** Measurements may proceed via RAM
+   search / visual traces when the DataCrystal map is unavailable; evidence metadata
+   must record how each value was obtained.
+
+## 10. G1 status (this branch)
+
+Foundation implemented per §7 with the amendments above: LÖVE 11.5 skeleton
+(256×240 integer-scaled canvas, HiDPI, fullscreen), boot→placeholder-match scene,
+headless deterministic 60 Hz sim (fixed-point Q8.8, seeded LCG RNG, ordered ≤4-player
+input model with edges), data schemas + placeholder Nekketsu roster, measurement
+harness scaffold (capture/import/compare + evidence metadata), `make test/check/run`,
+GitHub-hosted CI on 3 OSes with cross-platform hash gate and Linux LÖVE smoke.
+No production gameplay; no G2 work. See the G1 Draft PR for test totals and evidence.

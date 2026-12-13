@@ -1,0 +1,57 @@
+-- Canonical state serialization and reproducible state hashes.
+--
+-- Serialization is an explicit, ordered, integer-only text format (no pairs()
+-- over unordered tables, no float formatting). The hash is a 32-bit FNV-1a
+-- style rolling hash with the xor step replaced by addition so it needs no
+-- bit library and is exact on plain Lua numbers. It is a regression hash,
+-- NOT a cryptographic hash.
+--
+-- Render-only fields (e.g. previous positions for interpolation) are derived
+-- state and intentionally excluded from the canonical form.
+
+local state = {}
+
+local M32 = 4294967296
+
+-- Exact 32-bit multiply via 16-bit splitting; all intermediates < 2^53.
+function state.u32_mul(a, b)
+  local al, ah = a % 65536, math.floor(a / 65536)
+  local bl, bh = b % 65536, math.floor(b / 65536)
+  local low = al * bl
+  local mid = (ah * bl + al * bh) % 65536
+  return (low + mid * 65536) % M32
+end
+
+function state.hash32(s)
+  local h = 2166136261
+  for i = 1, #s do
+    h = (state.u32_mul(h, 16777619) + s:byte(i)) % M32
+  end
+  return h
+end
+
+function state.hash_hex(s)
+  return string.format("%08x", state.hash32(s))
+end
+
+function state.serialize(world)
+  local lines = {
+    "gol4-state-v1",
+    string.format("tick=%d", world.tick),
+    string.format("paused=%d", world.paused and 1 or 0),
+    string.format("rng=%d", world.rng.s),
+    string.format("players=%d", #world.players),
+  }
+  for _, p in ipairs(world.players) do -- id-ascending, deterministic
+    lines[#lines + 1] = string.format("p%d.x=%d", p.id, p.x)
+    lines[#lines + 1] = string.format("p%d.y=%d", p.id, p.y)
+    lines[#lines + 1] = string.format("p%d.mask=%d", p.id, p.mask)
+  end
+  return table.concat(lines, "\n") .. "\n"
+end
+
+function state.hash(world)
+  return state.hash_hex(state.serialize(world))
+end
+
+return state
