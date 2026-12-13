@@ -81,6 +81,11 @@ function trace.read_jsonl(path)
 end
 
 -- Reference traces must carry evidence metadata (AGENTS.md rule 3).
+-- Timebase values must be finite: NaN/inf fps would corrupt alignment (F-02b).
+local function is_finite(x)
+  return type(x) == "number" and x == x and x ~= math.huge and x ~= -math.huge
+end
+
 function trace.validate_reference(header)
   if type(header) ~= "table" then return false, "header must be a table" end
   if header.format ~= trace.FORMAT then return false, "bad format" end
@@ -94,7 +99,7 @@ function trace.validate_reference(header)
   if type(s.emulator) ~= "string" or #s.emulator == 0 then
     return false, "missing source.emulator"
   end
-  if type(s.fps) ~= "table" or type(s.fps.num) ~= "number" or type(s.fps.den) ~= "number"
+  if type(s.fps) ~= "table" or not is_finite(s.fps.num) or not is_finite(s.fps.den)
     or s.fps.num <= 0 or s.fps.den <= 0
     or s.fps.num ~= math.floor(s.fps.num) or s.fps.den ~= math.floor(s.fps.den) then
     return false, "missing/invalid source.fps {num,den}"

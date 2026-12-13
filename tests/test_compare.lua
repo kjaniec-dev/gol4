@@ -175,4 +175,107 @@ return {
     local loose = run(rows, gh, gr, { tolerance = 1 })
     T.ok(loose.pass)
   end },
+  -- F-02b: comparator integrity -------------------------------------------
+  { name = "compare: REGRESSION declared 60 records but only 10 present must not PASS (F-02b)", fn = function()
+    local gh, gr = gol4(60) -- gh.ticks declares 60
+    local rows = ref_records(10) -- the same 10 matching records on both sides
+    local hdr = imp.build_reference_header({
+      rom_revision = "SYNTHETIC-FIXTURE", emulator = "synthetic", fps = "60",
+      scenario = SC.name, evidence_class = "ESTIMATED",
+    }, { "p1_x", "p1_y" }, 60, "synthetic") -- declares 60 frames
+    local short = {}
+    for t = 1, 10 do short[t] = gr[t] end
+    local ok, err = pcall(compare.run, hdr, rows, gh, short, { vars = { "p1_x", "p1_y" } })
+    T.ok(not ok, "truncated traces with inflated declared counts must be rejected, never PASS")
+    T.ok(tostring(err):find("declares", 1, true),
+      "error should name the declared-count mismatch: " .. tostring(err))
+  end },
+  { name = "compare: one-sided declared-count mismatch is rejected (F-02b)", fn = function()
+    local gh, gr = gol4(60)
+    local rows = ref_records(60)
+    local hdr = ref_header(rows)
+    hdr.frames = 61 -- reference lies about its record count
+    T.throws(function()
+      compare.run(hdr, rows, gh, gr, { vars = { "p1_x", "p1_y" } })
+    end)
+    local gh2, gr2 = gol4(60)
+    gh2.ticks = 59 -- GOL4 lies about its record count
+    T.throws(function() run(rows, gh2, gr2) end)
+  end },
+  { name = "compare: invalid declared counts are rejected (F-02b)", fn = function()
+    local gh, gr = gol4(60)
+    local rows = ref_records(60)
+    local nan, inf = 0 / 0, math.huge
+    for _, bad in ipairs({ 60.5, -1, nan, inf, "60" }) do
+      local hdr = ref_header(rows)
+      hdr.frames = bad
+      T.throws(function()
+        compare.run(hdr, rows, gh, gr, { vars = { "p1_x", "p1_y" } })
+      end)
+      local gh2, gr2 = gol4(60)
+      gh2.ticks = bad
+      T.throws(function() run(rows, gh2, gr2) end)
+    end
+  end },
+  { name = "compare: non-finite tolerance/scale are rejected (F-02b)", fn = function()
+    local gh, gr = gol4(60)
+    local rows = ref_records(60)
+    local nan, inf = 0 / 0, math.huge
+    for _, bad in ipairs({ nan, inf, -inf }) do
+      T.throws(function() run(rows, gh, gr, { tolerance = bad }) end)
+      T.throws(function() run(rows, gh, gr, { scale = bad }) end)
+    end
+  end },
+  { name = "compare: non-finite timebase values are rejected (F-02b)", fn = function()
+    local gh, gr = gol4(60)
+    local rows = ref_records(60)
+    local nan, inf = 0 / 0, math.huge
+    for _, bad in ipairs({ nan, inf, -inf }) do
+      gh.tick_hz = bad
+      T.throws(function() run(rows, gh, gr) end)
+    end
+    gh.tick_hz = 60
+    local hdr = ref_header(rows)
+    for _, bad in ipairs({ nan, inf, -inf }) do
+      hdr.source.fps.num = bad
+      T.throws(function()
+        compare.run(hdr, rows, gh, gr, { vars = { "p1_x", "p1_y" } })
+      end)
+      hdr.source.fps.num = 60
+      hdr.source.fps.den = bad
+      T.throws(function()
+        compare.run(hdr, rows, gh, gr, { vars = { "p1_x", "p1_y" } })
+      end)
+      hdr.source.fps.den = 1
+    end
+    rows[5].frame = inf
+    T.throws(function() run(rows, gh, gr) end)
+    rows[5].frame = 4
+    gr[5].tick = inf
+    T.throws(function() run(rows, gh, gr) end)
+    gr[5].tick = 5
+    T.throws(function() run(rows, gh, gr, { interval = { first = 0, last = inf } }) end)
+    T.throws(function() run(rows, gh, gr, { interval = { first = nan, last = 59 } }) end)
+  end },
+  { name = "compare: REGRESSION non-finite state samples must not PASS (F-02b)", fn = function()
+    local gh, gr = gol4(60)
+    local nan, inf = 0 / 0, math.huge
+    -- A NaN diff never exceeds tolerance: without validation this used to PASS.
+    local rows = ref_records(60)
+    rows[31].state.p1_x = nan
+    T.throws(function() run(rows, gh, gr) end)
+    rows[31].state.p1_x = inf
+    T.throws(function() run(rows, gh, gr) end)
+    rows[31].state.p1_x = -inf
+    T.throws(function() run(rows, gh, gr) end)
+    rows[31].state.p1_x = "95" -- non-numeric samples are rejected too
+    T.throws(function() run(rows, gh, gr) end)
+    local rows2 = ref_records(60)
+    gr[31].state.p1_x = nan
+    T.throws(function() run(rows2, gh, gr) end)
+    gr[31].state.p1_x = inf
+    T.throws(function() run(rows2, gh, gr) end)
+    gr[31].state.p1_x = -inf
+    T.throws(function() run(rows2, gh, gr) end)
+  end },
 }

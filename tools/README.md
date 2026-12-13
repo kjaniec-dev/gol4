@@ -66,3 +66,7 @@ measurement evidence must never come from placeholder addresses.
 `tests/test_json.lua` and `tests/test_harness.lua` exercise capture, JSONL
 round-trips, fm2/CSV import, timebase alignment, tolerance comparison and
 evidence-metadata enforcement using the synthetic fixtures.
+`tests/test_compare.lua` and `tests/test_compare_cli.lua` are the comparator
+integrity regressions (F-02/F-02b): sparse or truncated evidence, inflated
+declared record counts, non-finite parameters/timebases/samples and invalid
+CLI tolerance/scale arguments must never produce a parity PASS.

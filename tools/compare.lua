@@ -22,6 +22,19 @@ local a = cli.parse(arg)
 if not a.ref or not a.gol4 then cli.die("--ref and --gol4 are required") end
 if not a.vars then cli.die("--vars v1,v2,... is required") end
 
+-- Explicit numeric options must be valid. An unparseable or non-finite value
+-- is an error, never a silent fallback to the default (F-02b). LuaJIT's
+-- tonumber accepts "nan"/"inf", so finiteness is checked here too; range
+-- checks (tolerance >= 0, scale > 0) live in tools/lib/compare.lua.
+local function numeric_opt(raw, default, name)
+  if raw == nil then return default end
+  local n = tonumber(raw)
+  if n == nil or n ~= n or n == math.huge or n == -math.huge then
+    cli.die("--" .. name .. " requires a finite number, got: " .. tostring(raw))
+  end
+  return n
+end
+
 local rh, rr = trace.read_jsonl(a.ref)
 local gh, gr = trace.read_jsonl(a.gol4)
 
@@ -32,8 +45,8 @@ end
 
 local ok, report = pcall(compare.run, rh, rr, gh, gr, {
   vars = vars,
-  tolerance = tonumber(a.tolerance or "0"),
-  scale = tonumber(a.scale or "256"),
+  tolerance = numeric_opt(a.tolerance, 0, "tolerance"),
+  scale = numeric_opt(a.scale, 256, "scale"),
   allow_partial = a["allow-partial"] == true,
   scenario_mapping = a["scenario-mapping"],
 })

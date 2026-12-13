@@ -82,6 +82,16 @@ explicit and auditable, never silently absorbed.
 - Duplicate, out-of-order, invalid or gapped frame/tick indices are rejected;
   missing frames/values are reported per variable (`compared/expected`,
   `coverage`, `missing_values_ref`, `missing_values_gol4`, `missing_frames`).
+- Declared header record counts (`frames` for reference, `ticks` for GOL4)
+  are validated against the actual records when present; a trace declaring
+  more records than it contains is rejected as truncated evidence.
+- Non-finite numbers (NaN/±infinity) are rejected in comparison parameters
+  (`tolerance`, `scale`), timebases (`fps`, `tick_hz`), frame/tick indices,
+  explicit intervals and state samples — a NaN difference never exceeds
+  tolerance and must never count as agreement.
+- Invalid explicit `--tolerance`/`--scale` arguments (unparseable, non-finite
+  or out of range) are rejected with an error; they never silently fall back
+  to the defaults.
 - Mismatched `scenario` metadata requires an explicit documented
   `--scenario-mapping`; otherwise the comparison is refused.
 - `--allow-partial` explicitly permits incomplete coverage; the report is

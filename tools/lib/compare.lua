@@ -16,6 +16,12 @@
 -- sides. Duplicate/invalid/out-of-order indices and interior gaps are
 -- rejected; missing coverage is reported. Partial comparison must be
 -- explicitly requested (allow_partial) and can never be a parity PASS.
+--
+-- Integrity (F-02b): declared header record counts (reference `frames`,
+-- GOL4 `ticks`) are validated against the actual records; non-finite numbers
+-- (NaN/+-inf) are rejected in comparison parameters, timebases, indices and
+-- state samples (a NaN diff never exceeds tolerance and would otherwise
+-- silently PASS).
 
 local trace = require("tools.lib.trace")
 
@@ -25,6 +31,10 @@ local function fail(msg)
   error("compare: " .. msg, 2)
 end
 
+local function is_finite(x)
+  return type(x) == "number" and x == x and x ~= math.huge and x ~= -math.huge
+end
+
 local function validate_indices(records, key, min_value, label)
   if #records == 0 then
     fail(label .. " trace has no records")
@@ -32,7 +42,7 @@ local function validate_indices(records, key, min_value, label)
   local prev
   for i, r in ipairs(records) do
     local idx = r[key]
-    if type(idx) ~= "number" or idx ~= math.floor(idx) or idx < min_value then
+    if not is_finite(idx) or idx ~= math.floor(idx) or idx < min_value then
       fail(string.format("%s record %d has invalid %s: %s", label, i, key, tostring(idx)))
     end
     if prev and idx <= prev then
@@ -40,6 +50,20 @@ local function validate_indices(records, key, min_value, label)
         label, key, i, tostring(idx), tostring(prev)))
     end
     prev = idx
+  end
+end
+
+-- Declared header counts must match the actual records: a trace declaring
+-- more frames/ticks than it contains is truncated evidence (F-02b).
+local function validate_declared_count(header, key, actual, label)
+  local n = header[key]
+  if n == nil then return end
+  if not is_finite(n) or n ~= math.floor(n) or n < 0 then
+    fail(string.format("%s header has invalid declared %s: %s", label, key, tostring(n)))
+  end
+  if n ~= actual then
+    fail(string.format("%s header declares %s=%d but the trace contains %d records",
+      label, key, n, actual))
   end
 end
 
@@ -71,14 +95,14 @@ function compare.run(ref_header, ref_records, gol4_header, gol4_records, opts)
   end
   local tolerance = opts.tolerance == nil and 0 or opts.tolerance
   local scale = opts.scale == nil and 256 or opts.scale
-  if type(tolerance) ~= "number" or tolerance < 0 then
-    fail("tolerance must be a number >= 0")
+  if not is_finite(tolerance) or tolerance < 0 then
+    fail("tolerance must be a finite number >= 0")
   end
-  if type(scale) ~= "number" or scale <= 0 then
-    fail("scale must be a number > 0")
+  if not is_finite(scale) or scale <= 0 then
+    fail("scale must be a finite number > 0")
   end
   local tick_hz = gol4_header.tick_hz
-  if type(tick_hz) ~= "number" or tick_hz ~= math.floor(tick_hz) or tick_hz <= 0 then
+  if not is_finite(tick_hz) or tick_hz ~= math.floor(tick_hz) or tick_hz <= 0 then
     fail("GOL4 trace has invalid tick_hz")
   end
 
@@ -95,6 +119,8 @@ function compare.run(ref_header, ref_records, gol4_header, gol4_records, opts)
 
   validate_indices(ref_records, "frame", 0, "reference")
   validate_indices(gol4_records, "tick", 1, "GOL4")
+  validate_declared_count(ref_header, "frames", #ref_records, "reference")
+  validate_declared_count(gol4_header, "ticks", #gol4_records, "GOL4")
 
   -- Traces must be internally contiguous (no interior holes).
   local ref_first, ref_last = ref_records[1].frame, ref_records[#ref_records].frame
@@ -110,8 +136,8 @@ function compare.run(ref_header, ref_records, gol4_header, gol4_records, opts)
   local fps = ref_header.source.fps
   local first, last
   if opts.interval ~= nil then
-    if type(opts.interval) ~= "table" or type(opts.interval.first) ~= "number"
-      or type(opts.interval.last) ~= "number"
+    if type(opts.interval) ~= "table" or not is_finite(opts.interval.first)
+      or not is_finite(opts.interval.last)
       or opts.interval.first ~= math.floor(opts.interval.first)
       or opts.interval.last ~= math.floor(opts.interval.last)
       or opts.interval.first < 0 or opts.interval.last < opts.interval.first then
@@ -187,6 +213,16 @@ function compare.run(ref_header, ref_records, gol4_header, gol4_records, opts)
         elseif gv == nil then
           st.missing_values_gol4 = st.missing_values_gol4 + 1
         else
+          -- Non-finite samples must be rejected, never compared: a NaN diff
+          -- never exceeds tolerance and would silently count as agreement.
+          if not is_finite(rv) then
+            fail(string.format("reference frame %d variable '%s' is not a finite number: %s",
+              r.frame, v, tostring(rv)))
+          end
+          if not is_finite(gv) then
+            fail(string.format("GOL4 tick %d variable '%s' is not a finite number: %s",
+              g.tick, v, tostring(gv)))
+          end
           local diff = math.abs(gv / scale - rv)
           st.compared = st.compared + 1
           st.sum_diff = st.sum_diff + diff
