@@ -1,7 +1,9 @@
 -- GOL4 entry point (LÖVE 11.5). G1: boot -> placeholder match scene.
 -- The simulation is deterministic and headless-runnable; this file only
 -- wires devices, the fixed 60 Hz accumulator (inside the match scene) and
--- rendering together. Render/audio never feed back into the sim.
+-- rendering together. Physical press edges are routed to the match scene's
+-- latch so sub-tick taps are never lost (F-03). Render/audio never feed back
+-- into the sim.
 --
 -- CI smoke mode: `love . --smoke` runs the canonical src/smoke.lua scenario
 -- for a fixed number of ticks (no wall-clock dependence), writes the
@@ -84,10 +86,21 @@ function love.draw()
   screen.end_frame()
 end
 
-function love.keypressed(key)
+function love.keypressed(key, _scancode, isrepeat)
+  if isrepeat then
+    return -- auto-repeat is not a new physical edge
+  end
   if key == "f11" then
     love.window.setFullscreen(not love.window.getFullscreen())
   elseif key == "escape" then
     love.event.quit(0)
+  elseif current.keypressed then
+    current.keypressed(key)
+  end
+end
+
+function love.gamepadpressed(js, button)
+  if current.gamepadpressed then
+    current.gamepadpressed(js, button)
   end
 end

@@ -23,7 +23,9 @@ make smoke   # headless capture of the canonical smoke scenario + state hash
 
 Controls (G1 placeholder): arrows = D-pad, Z = A, X = B, Enter = START
 (pause), Right Shift = SELECT; gamepads 1–4 map to players 1–4. F11 toggles
-fullscreen, Esc quits.
+fullscreen, Esc quits. Short button taps are latched so they always reach the
+simulation. Connect gamepads before starting a match: the player count is
+fixed at match start (full hot-plug/multitap handling is G18).
 
 ## Layout
 

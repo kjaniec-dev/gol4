@@ -15,6 +15,15 @@ local ADDRS = {
   p1_y = 0x0000, -- PROVISIONAL placeholder address — replace after RAM search
 }
 
+-- Refuse to capture with placeholder addresses: apparently valid measurement
+-- evidence must never be produced from unconfigured RAM locations (F-02).
+for name, addr in pairs(ADDRS) do
+  if addr == 0x0000 then
+    error("GOL4 capture: RAM address for '" .. name .. "' is unconfigured (0x0000). "
+      .. "Locate it via RAM search and edit ADDRS before capturing.", 0)
+  end
+end
+
 local out = assert(io.open("gol4_reference_capture.csv", "w"))
 out:write("frame,p1_x,p1_y\n")
 

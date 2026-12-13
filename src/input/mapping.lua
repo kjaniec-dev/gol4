@@ -67,6 +67,21 @@ function mapping.sample(devices)
   return masks
 end
 
+-- Player slot (1..4) for a connected gamepad joystick, or nil if it is not
+-- among the active gamepads. Used to route physical gamepad edge events.
+function mapping.player_slot(js)
+  local slot = 0
+  for _, other in ipairs(love.joystick.getJoysticks()) do
+    if other:isGamepad() then
+      slot = slot + 1
+      if other == js then
+        return slot
+      end
+    end
+  end
+  return nil
+end
+
 -- LÖVE device adapter (only called from the runtime, never from the sim).
 function mapping.love_devices()
   return {

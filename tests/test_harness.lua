@@ -115,7 +115,9 @@ return {
     local gh, gr = trace.capture(cmp_scenario)
     local vars, rows = imp.parse_csv(read_file("tools/fixtures/sample_ramwatch.csv"))
     local rh = { format = "gol4-trace", version = 1, kind = "reference", source = ref_meta, vars = vars }
-    local report = compare.run(rh, rows, gh, gr, { vars = { "p1_x", "p1_y" }, tolerance = 0, scale = 256 })
+    local mapping = "synthetic fixture: walk-right-20f is the same protocol as harness-compare"
+    local report = compare.run(rh, rows, gh, gr,
+      { vars = { "p1_x", "p1_y" }, tolerance = 0, scale = 256, scenario_mapping = mapping })
     T.ok(report.pass, "expected pass")
     T.eq(report.vars.p1_x.compared, 20)
     T.eq(report.vars.p1_x.max_abs_diff, 0)
@@ -127,11 +129,14 @@ return {
       r.state.p1_x = r.state.p1_x + 1 -- synthetic 1px offset
     end
     local rh = { format = "gol4-trace", version = 1, kind = "reference", source = ref_meta, vars = vars }
-    local strict = compare.run(rh, rows, gh, gr, { vars = { "p1_x" }, tolerance = 0, scale = 256 })
+    local mapping = "synthetic fixture: walk-right-20f is the same protocol as harness-compare"
+    local strict = compare.run(rh, rows, gh, gr,
+      { vars = { "p1_x" }, tolerance = 0, scale = 256, scenario_mapping = mapping })
     T.ok(not strict.pass)
     T.eq(strict.vars.p1_x.first_divergence, 0)
     T.eq(strict.vars.p1_x.max_abs_diff, 1)
-    local loose = compare.run(rh, rows, gh, gr, { vars = { "p1_x" }, tolerance = 1, scale = 256 })
+    local loose = compare.run(rh, rows, gh, gr,
+      { vars = { "p1_x" }, tolerance = 1, scale = 256, scenario_mapping = mapping })
     T.ok(loose.pass)
   end },
   { name = "harness: compare refuses reference traces without evidence metadata", fn = function()
@@ -140,6 +145,14 @@ return {
     T.throws(function()
       compare.run(rh, {}, gh, gr, { vars = { "p1_x" } })
     end)
+  end },
+  { name = "harness: capture scaffolds refuse unconfigured RAM addresses", fn = function()
+    for _, f in ipairs({ "tools/emulator/fceux_capture.lua", "tools/emulator/mesen_capture.lua" }) do
+      local ok, err = pcall(dofile, f)
+      T.ok(not ok, f .. " must refuse to run with placeholder addresses")
+      T.ok(tostring(err):find("unconfigured", 1, true),
+        "error must say addresses are unconfigured: " .. tostring(err))
+    end
   end },
   { name = "harness: import builds validated reference header", fn = function()
     local vars, rows = imp.parse_csv(read_file("tools/fixtures/sample_ramwatch.csv"))

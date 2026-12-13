@@ -18,13 +18,23 @@ luajit tools/import_trace.lua --format csv --in capture.csv \
     --out build/reference.jsonl
 # (--format fm2 imports FCEUX movie input logs)
 
-# Compare reference vs GOL4 with explicit timebase alignment
+# Compare reference vs GOL4 with explicit timebase alignment.
+# A PASS requires COMPLETE coverage of the declared interval (by default the
+# union of the reference span and the full GOL4 capture span). Mismatched
+# scenario names need an explicit documented mapping.
 luajit tools/compare.lua --ref build/reference.jsonl \
     --gol4 build/gol4_trace.jsonl --vars p1_x,p1_y --tolerance 0 \
+    --scenario-mapping "<documented correspondence, if names differ>" \
     --report build/report.json
+# --allow-partial explicitly permits incomplete coverage; it is reported as
+# PARTIAL and can never be a parity PASS.
 ```
 
 Format specification: `tools/trace_format.md`.
+
+The capture scaffolds in `tools/emulator/` **refuse to run** while any RAM
+address is still the unconfigured placeholder (0x0000) — apparently valid
+measurement evidence must never come from placeholder addresses.
 
 ## Measurement workflow (owner)
 

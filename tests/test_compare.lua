@@ -1,0 +1,178 @@
+-- F-02 regression suite: the comparator must never report a parity PASS from
+-- incomplete evidence. The first test reproduces the original false-positive
+-- (one matching sample out of 60 frames used to PASS).
+local T = require("tests.lib")
+local trace = require("tools.lib.trace")
+local imp = require("tools.lib.import")
+local compare = require("tools.lib.compare")
+
+local SC = {
+  name = "compare-fixture",
+  seed = 1,
+  players = 1,
+  ticks = 60,
+  events = { { tick = 1, player = 1, mask = 8 } }, -- hold right
+}
+
+local function gol4(ticks)
+  local sc = { name = SC.name, seed = SC.seed, players = SC.players, ticks = ticks, events = SC.events }
+  return trace.capture(sc)
+end
+
+-- Reference frames 0..n-1 at exact 60 fps: frame f aligns to tick f+1,
+-- where the GOL4 placeholder is at x = 64 + (f+1) px, y = 120 px.
+local function ref_records(n)
+  local rows = {}
+  for f = 0, n - 1 do
+    rows[#rows + 1] = { frame = f, state = { p1_x = 65 + f, p1_y = 120 } }
+  end
+  return rows
+end
+
+local function ref_header(rows, scenario)
+  return imp.build_reference_header({
+    rom_revision = "SYNTHETIC-FIXTURE", emulator = "synthetic", fps = "60",
+    scenario = scenario or SC.name, evidence_class = "ESTIMATED",
+  }, { "p1_x", "p1_y" }, #rows, "synthetic")
+end
+
+local function run(ref_rows, gh, gr, opts)
+  opts = opts or {}
+  opts.vars = opts.vars or { "p1_x", "p1_y" }
+  return compare.run(ref_header(ref_rows), ref_rows, gh, gr, opts)
+end
+
+return {
+  { name = "compare: REGRESSION sparse coverage must not PASS (F-02)", fn = function()
+    local gh, gr = gol4(60)
+    local sparse = { { frame = 30, state = { p1_x = 95, p1_y = 120 } } }
+    local report = run(sparse, gh, gr)
+    T.ok(not report.pass, "one matching sample out of 60 frames must not PASS")
+    T.eq(report.missing_frames, 59)
+    T.eq(report.vars.p1_x.compared, 1)
+    T.eq(report.vars.p1_x.expected, 60)
+    T.ok(report.vars.p1_x.coverage < 0.02)
+  end },
+  { name = "compare: full-coverage matching traces still PASS", fn = function()
+    local gh, gr = gol4(60)
+    local report = run(ref_records(60), gh, gr)
+    T.ok(report.pass)
+    T.eq(report.missing_frames, 0)
+    T.eq(report.vars.p1_x.compared, 60)
+    T.eq(report.vars.p1_x.coverage, 1)
+    T.eq(report.vars.p1_x.max_abs_diff, 0)
+  end },
+  { name = "compare: truncated GOL4 trace fails with missing-frame report", fn = function()
+    local gh, gr = gol4(30)
+    local report = run(ref_records(60), gh, gr)
+    T.ok(not report.pass)
+    T.eq(report.missing_frames, 30)
+    T.eq(report.aligned_frames, 30)
+  end },
+  { name = "compare: missing reference state values fail and are reported", fn = function()
+    local gh, gr = gol4(60)
+    local rows = ref_records(60)
+    rows[11].state.p1_y = nil -- frame 10 lacks p1_y
+    local report = run(rows, gh, gr)
+    T.ok(not report.pass)
+    T.eq(report.vars.p1_y.missing_values_ref, 1)
+    T.eq(report.vars.p1_y.compared, 59)
+    T.ok(not report.vars.p1_y.pass)
+    T.ok(report.vars.p1_x.pass, "fully covered variable still passes individually")
+  end },
+  { name = "compare: missing GOL4 state values fail and are reported", fn = function()
+    local gh, gr = gol4(60)
+    gr[20].state.p1_x = nil
+    local report = run(ref_records(60), gh, gr)
+    T.ok(not report.pass)
+    T.eq(report.vars.p1_x.missing_values_gol4, 1)
+  end },
+  { name = "compare: duplicate reference frames are rejected", fn = function()
+    local gh, gr = gol4(60)
+    local rows = ref_records(60)
+    rows[10].frame = rows[9].frame
+    T.throws(function() run(rows, gh, gr) end)
+  end },
+  { name = "compare: duplicate GOL4 ticks are rejected", fn = function()
+    local gh, gr = gol4(60)
+    gr[10].tick = gr[9].tick
+    T.throws(function() run(ref_records(60), gh, gr) end)
+  end },
+  { name = "compare: invalid frame/tick indices are rejected", fn = function()
+    local gh, gr = gol4(60)
+    local rows = ref_records(60)
+    rows[5].frame = -1
+    T.throws(function() run(rows, gh, gr) end)
+    rows[5].frame = 4.5
+    T.throws(function() run(rows, gh, gr) end)
+    local gh2, gr2 = gol4(60)
+    gr2[5].tick = 0
+    T.throws(function() run(ref_records(60), gh2, gr2) end)
+  end },
+  { name = "compare: out-of-order or gapped reference frames are rejected", fn = function()
+    local gh, gr = gol4(60)
+    local rows = ref_records(60)
+    rows[3], rows[4] = rows[4], rows[3]
+    T.throws(function() run(rows, gh, gr) end)
+    local gapped = ref_records(60)
+    table.remove(gapped, 30) -- interior hole in the declared interval
+    T.throws(function() run(gapped, gh, gr) end)
+  end },
+  { name = "compare: invalid tolerance/scale/timebase are rejected", fn = function()
+    local gh, gr = gol4(60)
+    local rows = ref_records(60)
+    T.throws(function() run(rows, gh, gr, { tolerance = -1 }) end)
+    T.throws(function() run(rows, gh, gr, { tolerance = "abc" }) end)
+    T.throws(function() run(rows, gh, gr, { scale = 0 }) end)
+    T.throws(function() run(rows, gh, gr, { scale = -256 }) end)
+    gh.tick_hz = 0
+    T.throws(function() run(rows, gh, gr) end)
+  end },
+  { name = "compare: mismatched scenarios require an explicit documented mapping", fn = function()
+    local gh, gr = gol4(60)
+    local rows = ref_records(60)
+    local hdr = ref_header(rows, "some-other-scenario")
+    T.throws(function()
+      compare.run(hdr, rows, gh, gr, { vars = { "p1_x", "p1_y" } })
+    end)
+    local report = compare.run(hdr, rows, gh, gr, {
+      vars = { "p1_x", "p1_y" },
+      scenario_mapping = "owner note: 'some-other-scenario' is the same walk-right protocol as compare-fixture",
+    })
+    T.ok(report.pass)
+    T.ok(report.scenario_mapping ~= nil)
+  end },
+  { name = "compare: undeclared comparison variables are rejected", fn = function()
+    local gh, gr = gol4(60)
+    T.throws(function()
+      run(ref_records(60), gh, gr, { vars = { "p9_x" } })
+    end)
+  end },
+  { name = "compare: input-only reference traces are rejected clearly", fn = function()
+    local gh, gr = gol4(60)
+    local rows = {}
+    for f = 0, 59 do rows[#rows + 1] = { frame = f, inputs = { 8 } } end
+    local ok, err = pcall(run, rows, gh, gr)
+    T.ok(not ok)
+    T.ok(tostring(err):find("state", 1, true), "error should mention missing state: " .. tostring(err))
+  end },
+  { name = "compare: explicit partial mode never qualifies as a parity PASS", fn = function()
+    local gh, gr = gol4(60)
+    local sparse = { { frame = 30, state = { p1_x = 95, p1_y = 120 } } }
+    local report = run(sparse, gh, gr, { allow_partial = true })
+    T.ok(not report.pass, "partial comparison must not be a parity PASS")
+    T.eq(report.partial, true)
+    T.eq(report.within_tolerance_on_compared, true)
+    T.eq(report.missing_frames, 59)
+  end },
+  { name = "compare: divergence detection preserved under full coverage", fn = function()
+    local gh, gr = gol4(60)
+    local rows = ref_records(60)
+    for _, r in ipairs(rows) do r.state.p1_x = r.state.p1_x + 1 end
+    local strict = run(rows, gh, gr, { tolerance = 0 })
+    T.ok(not strict.pass)
+    T.eq(strict.vars.p1_x.first_divergence, 0)
+    local loose = run(rows, gh, gr, { tolerance = 1 })
+    T.ok(loose.pass)
+  end },
+}

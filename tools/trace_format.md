@@ -68,13 +68,26 @@ explicit and auditable, never silently absorbed.
 ## Comparison
 
 `tools/compare.lua --ref R.jsonl --gol4 G.jsonl --vars p1_x,p1_y
-[--tolerance 0] [--scale 256] [--report report.json]`
+[--tolerance 0] [--scale 256] [--report report.json]
+[--scenario-mapping "<text>"] [--allow-partial]`
 
 - GOL4 fixed-point values are divided by `scale` (default 256) to reference
   units before comparison.
-- Report: per-variable compared count, max/mean absolute diff, first divergence
-  frame, pass/fail; exit code 0 only if every requested variable is within
-  tolerance on at least one aligned frame.
+- **Evidence contract:** a parity PASS requires complete coverage of the
+  declared comparison interval — by default the union of the reference frame
+  span and the span implied by the full GOL4 tick capture (an explicit
+  `opts.interval` may narrow it deliberately). Every frame in the interval
+  must exist in the reference, align to an existing GOL4 tick, and carry
+  values for every requested variable on both sides.
+- Duplicate, out-of-order, invalid or gapped frame/tick indices are rejected;
+  missing frames/values are reported per variable (`compared/expected`,
+  `coverage`, `missing_values_ref`, `missing_values_gol4`, `missing_frames`).
+- Mismatched `scenario` metadata requires an explicit documented
+  `--scenario-mapping`; otherwise the comparison is refused.
+- `--allow-partial` explicitly permits incomplete coverage; the report is
+  marked `partial` and can **never** be a parity PASS.
+- Report: per-variable stats, first divergence frame, pass/fail; exit code 0
+  only on a complete, within-tolerance comparison.
 
 ## Import sources
 
