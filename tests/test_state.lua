@@ -23,18 +23,19 @@ return {
   { name = "state: canonical serialization of a known world", fn = function()
     local w = sim.new({ seed = 0, players = 1 })
     sim.step(w, { 0 })
-    -- G3: movement fields are canonical (format v3); idle player at pitch centre.
-    local expected = "gol4-state-v3\n"
+    -- G3 remediation: format v4 adds run_rank (F-01) and last_dir_tick (F-03).
+    local expected = "gol4-state-v4\n"
       .. "tick=1\npaused=0\nrng=0\nplayers=1\n"
       .. "p1.x=65536\np1.y=28672\np1.z=0\np1.vx=0\np1.vy=0\np1.vz=0\n"
-      .. "p1.face=2\np1.gait=0\np1.state=0\np1.tap_dir=-1\np1.tap_tick=-1000\np1.land=0\np1.mask=0\n"
+      .. "p1.face=2\np1.gait=0\np1.state=0\np1.tap_dir=-1\np1.tap_tick=-1000\np1.last_dir=-1000\n"
+      .. "p1.land=0\np1.mask=0\np1.rank=2\n"
       .. "cam.x=65536\ncam.y=4608\n"
     T.eq(state.serialize(w), expected)
   end },
   { name = "state: canonical hash golden for known world", fn = function()
     local w = sim.new({ seed = 0, players = 1 })
     sim.step(w, { 0 })
-    T.eq(state.hash(w), "87032d57")
+    T.eq(state.hash(w), "cd2a899a")
   end },
   { name = "state: serialization is integer-only and order-stable", fn = function()
     local w = sim.new({ seed = 7, players = 4 })
@@ -43,7 +44,7 @@ return {
     local s2 = state.serialize(w)
     T.eq(s1, s2)
     for line in s1:gmatch("[^\n]+") do
-      if line ~= "gol4-state-v3" then
+      if line ~= "gol4-state-v4" then
         T.ok(line:match("=%-?%d+$"), "non-integer value in line: " .. line)
       end
     end
@@ -59,5 +60,41 @@ return {
     local h0 = state.hash(w)
     sim.roll(w, 6)
     T.neq(state.hash(w), h0)
+  end },
+  -- F-01: run_rank is future-affecting (drives speed) and must be canonical.
+  { name = "state: different run ranks hash differently BEFORE movement (F-01)", fn = function()
+    for _, pair in ipairs({ { "A", "B" }, { "A", "D" }, { "B", "C" }, { "C", "D" } }) do
+      local a = sim.new({ seed = 1, players = 1, ranks = { pair[1] } })
+      local b = sim.new({ seed = 1, players = 1, ranks = { pair[2] } })
+      T.eq(a.tick, 0)
+      T.eq(b.tick, 0)
+      T.neq(state.hash(a), state.hash(b),
+        "ranks " .. pair[1] .. " vs " .. pair[2] .. " must not collide at tick 0")
+    end
+  end },
+  { name = "state: identical rank configuration is deterministic (F-01)", fn = function()
+    local a = sim.new({ seed = 5, players = 4, ranks = { "A", "B", "C", "D" } })
+    local b = sim.new({ seed = 5, players = 4, ranks = { "A", "B", "C", "D" } })
+    T.eq(state.hash(a), state.hash(b))
+    T.eq(state.serialize(a), state.serialize(b))
+  end },
+  { name = "state: different ranks diverge under identical inputs (F-01)", fn = function()
+    local input = require("src.sim.input")
+    local function play(rank)
+      local w = sim.new({ seed = 1, players = 1, ranks = { rank } })
+      local tl = input.timeline(40, 1, { { tick = 1, player = 1, mask = input.mask({ "right" }) } })
+      for t = 1, 40 do sim.step(w, tl[t]) end
+      return w
+    end
+    T.neq(state.hash(play("A")), state.hash(play("D")))
+  end },
+  { name = "state: run_rank serialized as a stable integer code (F-01)", fn = function()
+    local w = sim.new({ seed = 0, players = 1, ranks = { "C" } })
+    T.ok(state.serialize(w):find("p1.rank=3", 1, true), "rank C must serialize as code 3")
+  end },
+  { name = "state: invalid run rank rejected at world creation (F-01)", fn = function()
+    T.throws(function() sim.new({ players = 1, ranks = { "Z" } }) end)
+    T.throws(function() sim.new({ players = 1, ranks = { 1 } }) end)
+    T.throws(function() sim.new({ players = 2, ranks = { "A", "E" } }) end)
   end },
 }

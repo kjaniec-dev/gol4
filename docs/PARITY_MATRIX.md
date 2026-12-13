@@ -302,3 +302,26 @@ gate and could not be re-fetched (G0 transcriptions stand). **No emulator run; n
 nothing VERIFIED.** Golden hashes regenerated for the intentional movement + canonical-state (v3)
 change; new `g3-movement` / `g3-jump` replays added. Evidence: `docs/evidence/g3/` (directional &
 animation contact sheets, walk/sprint/jump screenshots, gameplay GIF).
+
+**G3 review remediation (2026-12-13, PR #4):** independent review returned CHANGES REQUESTED;
+the following narrow corrections were made within G3 scope (no asset redesign, no G4 work):
+- **F-01** `run_rank` is now canonical (stable integer code A–D→1–4) and validated at world
+  creation, since it drives speed and is settable via `sim.new(opts.ranks)`. Audited the new
+  movement fields: `last_dir_tick` (F-03 idle-decay reference) is also future-affecting and now
+  canonical; render-only `px/py/pz` remain excluded. Serialization bumped **v3→v4**; all golden
+  hashes regenerated (at minimum from the v4 fields). Regression: different ranks hash differently
+  at tick 0 and diverge under identical inputs; identical ranks stay deterministic.
+- **F-02** deterministic pause/resume input semantics: on resume, stale tap memory is cleared and
+  a held direction is seeded to walk (held movement works after pause); an established pre-pause
+  gait persists while held; A+B held during pause does not re-jump. G2 pause presentation stability
+  preserved. Regressions for idle/walking/dashing/airborne resume.
+- **F-03** sustained-dash hustle escalation: a single re-press of the same direction maintains the
+  established tier, so a dash held longer than `TAP_WINDOW` still hustles on the next double-tap
+  (documented "double-tap again while dashing", S9/S11); a new direction resets to walk; sustained
+  idle decays the tier. Regressions for sustained-dash escalation, release/cancellation, direction
+  change and timeout. The escalation shape is DOCUMENTED; maintain/decay thresholds ESTIMATED.
+All corrections remain DOCUMENTED-character / ESTIMATED-quantities; **no parity claimed, nothing
+VERIFIED** (no emulator run). Existing visual evidence scenarios are byte-identical after the fixes
+(no runtime change to them); `docs/evidence/g3/` unchanged. Goldens: g1-smoke `f72a8c4b`,
+g1-four-player `151e61ba`, g2-scroll `5f0b7d35` (camera trace unchanged), g3-movement `8a7dc1d2`,
+g3-jump `0ad149c4`.

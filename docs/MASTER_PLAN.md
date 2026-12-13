@@ -438,3 +438,12 @@ G1/G2 goldens regenerated for the intentional movement + serialization-v3 change
 `7fdde483`, g1-four-player `6c279857`, g2-scroll `c197a026`; g2-scroll traversals now dash to still
 reach both clamps). Visual evidence: `docs/evidence/g3/` (directional & animation contact sheets,
 walk/sprint/jump screenshots, gameplay GIF). Draft PR; awaiting review + owner approval.
+
+**G3 review remediation (2026-12-13, PR #4, CHANGES REQUESTED → addressed):** F-01 `run_rank` made
+canonical (integer code, validated at creation) + `last_dir_tick` audited in; serialization v3→v4.
+F-02 deterministic pause/resume input (held direction works after resume, no stale dash, no
+unintended jump, G2 pause stability preserved). F-03 sustained-dash hustle escalation (same-direction
+re-press maintains tier; new direction resets; sustained idle decays). Added `test_pause_input` +
+F-01/F-03 regressions (283 headless tests). Goldens regenerated (v4 + behavior): g1-smoke `f72a8c4b`,
+g1-four-player `151e61ba`, g2-scroll `5f0b7d35` (camera trace unchanged), g3-movement `8a7dc1d2`,
+g3-jump `0ad149c4`. Existing visual evidence byte-identical (no asset redesign). Still Draft; no G4.

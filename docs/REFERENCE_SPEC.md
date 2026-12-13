@@ -170,14 +170,26 @@ ground shadow stays on the pitch while the sprite is drawn elevated.
   this is the provisional retro choice, NOT a modern analog convenience.
 - **Double-tap dash / chained double-tap hustle:** a same-direction press within
   `TAP_WINDOW=12` ticks of the previous press escalates walk→dash→hustle (cap). Holding a
-  direction from rest is walk; releasing cancels the sprint; a fresh press after the window
-  is walk again. Direction changes while held keep the gait (up/down **lane shift**, MV-06).
+  direction from rest is walk. **G3 remediation (F-03), provisional:** a single re-press of the
+  SAME direction maintains the established tier (so a dash held longer than `TAP_WINDOW` can
+  still hustle on the next double-tap — the documented "double-tap again while dashing",
+  S9/S11); a press of a NEW direction resets to walk; sustained idle (> `TAP_WINDOW` with no
+  direction) decays the tier to idle, so a fresh start after a full stop is walk again.
+  Direction changes while held keep the gait (up/down **lane shift**, MV-06). This escalation
+  shape is DOCUMENTED; the maintain/decay thresholds are ESTIMATED (no emulator measurement).
+- **Pause/resume input (F-02), provisional semantics:** paused ticks update input masks (START
+  toggle + pause presentation) but do not run movement. On resume, stale tap memory is cleared
+  (no artificial dash/hustle from paused input) and a held direction is seeded to walk so held
+  movement works; an established pre-pause gait persists while still held. Jump stays
+  edge-triggered from mask history, so A+B held during pause does not re-jump on resume.
 - **Acceleration/deceleration/turning:** velocity vector ramps toward the target by
   `ACCEL=0.5` px/tick² (friction `0.5` toward rest); turning ramps through zero.
 - **Base speeds (px/tick, before rank multiplier):** walk `0.75`, dash `1.5`, hustle `2.5`.
 - **Run-rank multipliers (dry ordering, S2):** run `A=1.25, B=C=D=1.0`; walk
   `A=0.8, B=0.9, C=1.0, D=1.1`. Magnitudes ESTIMATED; only the ordering is DOCUMENTED.
-  Wet/sand reordering deferred to G11/G12 (no surface/weather system in G3).
+  Wet/sand reordering deferred to G11/G12 (no surface/weather system in G3). **run_rank is
+  canonical state (F-01):** serialized as a stable integer code (A–D → 1–4) and validated at
+  world creation, since it drives speed and is settable via `sim.new(opts.ranks)`.
 - **Jump (A+B):** separate fixed-point Z axis; `JUMP_VZ=3.0` px/tick, `JUMP_GRAVITY=0.25`
   px/tick². Discrete integration yields a **derived** apex ≈16.5 px and air time ≈22 ticks
   (NOT measured). Directional/dashing takeoff carries the gait speed; horizontal momentum is

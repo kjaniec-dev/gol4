@@ -91,6 +91,15 @@ movement.WALK_MULT = {
 -- Player 1 = B echoes the placeholder Kunio (AT-02). PROVISIONAL (ESTIMATED).
 movement.DEFAULT_RANKS = { "B", "A", "C", "D" }
 
+-- Stable integer codes for canonical serialization of run_rank (F-01). run_rank
+-- directly affects speed, so it is future-affecting state and must be hashed.
+movement.RANK_CODE = { A = 1, B = 2, C = 3, D = 4 }
+
+-- Supported run ranks are exactly A-D (attributes.RUN_TYPES). Pure validation.
+function movement.valid_rank(rank)
+  return type(rank) == "string" and movement.RANK_CODE[rank] ~= nil
+end
+
 -- Base speed for a gait tier (before rank multiplier).
 local function base_speed(gait)
   if gait == movement.GAIT_DASH then return movement.DASH_SPEED end

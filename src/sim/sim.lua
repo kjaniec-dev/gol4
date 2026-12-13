@@ -62,6 +62,9 @@ function sim.new(opts)
   }
   for i = 1, players do
     local x, y = start_x(i), fx.from_int(pitch.CENTER_Y)
+    local rank = (opts.ranks and opts.ranks[i]) or movement.DEFAULT_RANKS[i] or "B"
+    assert(movement.valid_rank(rank),
+      "invalid run rank for player " .. i .. ": " .. tostring(rank) .. " (expected A-D)")
     world.players[i] = {
       id = i,
       x = x, y = y, z = 0,          -- ground position + separate elevation
@@ -72,8 +75,9 @@ function sim.new(opts)
       gait = movement.GAIT_IDLE,    -- unlocked ground tier (double-tap chain)
       state = movement.STATE.IDLE,
       tap_dir = -1, tap_tick = -1000, -- double-tap memory
+      last_dir_tick = -1000,        -- last tick a direction was held (idle decay, F-03)
       land_timer = 0,               -- landing crouch / recovery ticks remaining
-      run_rank = (opts.ranks and opts.ranks[i]) or movement.DEFAULT_RANKS[i] or "B",
+      run_rank = rank,
     }
   end
   return world
@@ -98,17 +102,28 @@ local function step_player(p, prev_mask, mask, tick)
   local pdx, pdy = movement.dir_from_mask(prev_mask, input)
   local prev_dir = movement.octant(pdx, pdy)
 
-  if dir >= 0 then p.face = dir end
+  if dir >= 0 then
+    p.face = dir
+    p.last_dir_tick = tick
+  elseif (tick - p.last_dir_tick) > movement.TAP_WINDOW then
+    -- Sustained idle forgets the unlocked sprint tier (F-03): a fresh start
+    -- after a full stop is walk again. Brief releases (the tap chain) keep it.
+    p.gait = movement.GAIT_IDLE
+  end
 
-  -- Double-tap gait escalation on a fresh (neutral -> direction) press. A
-  -- same-direction press within TAP_WINDOW of the previous press escalates
-  -- walk -> dash -> hustle; a fresh single press starts walk. Gait persists
-  -- through the brief release of a double-tap (it is only *used* while a
-  -- direction is held), and a direction change while held keeps the gait so
-  -- up/down lane shifts work while dashing (MV-06).
+  -- Gait escalation on a fresh (neutral -> direction) press (F-03):
+  --   * double-tap (same direction within TAP_WINDOW) escalates walk->dash->hustle;
+  --   * a single re-press of the SAME direction maintains the established tier,
+  --     so a dash held longer than TAP_WINDOW can still hustle on the next
+  --     double-tap (the documented "double-tap again while dashing", S9/S11);
+  --   * a press of a NEW direction starts walk.
+  -- Gait is only *used* while a direction is held; a direction change while held
+  -- keeps the gait so up/down lane shifts work while dashing (MV-06).
   if dir >= 0 and prev_dir < 0 then
     if dir == p.tap_dir and (tick - p.tap_tick) <= movement.TAP_WINDOW then
       if p.gait < movement.GAIT_HUSTLE then p.gait = p.gait + 1 end
+    elseif dir == p.tap_dir then
+      if p.gait < movement.GAIT_WALK then p.gait = movement.GAIT_WALK end
     else
       p.gait = movement.GAIT_WALK
     end
@@ -204,6 +219,25 @@ function sim.step(world, masks)
   end
   if toggled then
     world.paused = not world.paused
+    if not world.paused then
+      -- Resume boundary (F-02). Paused ticks update input masks (so the START
+      -- toggle and pause presentation work) but do NOT run movement, so a
+      -- direction pressed+held during pause would otherwise be seen as already
+      -- held on resume and leave the player idle. Re-baseline deterministically:
+      --   * forget stale tap memory -> no artificial dash/hustle from paused input;
+      --   * seed walk for a held direction so held movement works after resume;
+      --   * an established (pre-pause) gait is preserved while still held.
+      -- Jump stays edge-triggered from the mask history, so A+B held during pause
+      -- does NOT re-trigger a jump on resume.
+      for i, p in ipairs(world.players) do
+        p.tap_dir = -1
+        p.tap_tick = -1000
+        local dx, dy = movement.dir_from_mask(masks[i], input)
+        if movement.octant(dx, dy) >= 0 and p.gait == movement.GAIT_IDLE then
+          p.gait = movement.GAIT_WALK
+        end
+      end
+    end
   end
   if toggled or world.paused then
     return world

@@ -256,4 +256,82 @@ cases[#cases + 1] = { name = "movement: deterministic movement replay (same seed
   T.eq(state.hash(a), state.hash(b))
 end }
 
+-- F-03: escalation from an ESTABLISHED dash held longer than TAP_WINDOW.
+-- Provisional rule: a single re-press of the same direction maintains the tier;
+-- a double-tap escalates it; sustained idle decays it; a new direction resets it.
+local function dash_then_hold(hold_ticks)
+  local ev = {
+    { tick = 1, player = 1, mask = input.mask({ "right" }) },
+    { tick = 3, player = 1, mask = 0 },
+    { tick = 5, player = 1, mask = input.mask({ "right" }) }, -- dash
+  }
+  return ev, 5 + hold_ticks
+end
+
+cases[#cases + 1] = { name = "movement: sustained dash + double-tap escalates to hustle (F-03)", fn = function()
+  local hold_ticks = movement.TAP_WINDOW + 20
+  local ev, t = dash_then_hold(hold_ticks)
+  -- release, then a fresh double-tap well after the original dash taps
+  ev[#ev + 1] = { tick = t + 1, player = 1, mask = 0 }
+  ev[#ev + 1] = { tick = t + 2, player = 1, mask = input.mask({ "right" }) }
+  ev[#ev + 1] = { tick = t + 4, player = 1, mask = 0 }
+  ev[#ev + 1] = { tick = t + 5, player = 1, mask = input.mask({ "right" }) }
+  local w = run(t + 12, ev)
+  T.eq(w.players[1].gait, movement.GAIT_HUSTLE)
+  T.eq(w.players[1].state, movement.STATE.HUSTLE)
+end }
+
+cases[#cases + 1] = { name = "movement: sustained dash + brief-release re-press keeps dash (F-03)", fn = function()
+  local hold_ticks = movement.TAP_WINDOW + 20
+  local ev, t = dash_then_hold(hold_ticks)
+  ev[#ev + 1] = { tick = t + 1, player = 1, mask = 0 }        -- brief release
+  ev[#ev + 1] = { tick = t + 2, player = 1, mask = input.mask({ "right" }) } -- single re-press
+  local w = run(t + 8, ev)
+  T.eq(w.players[1].gait, movement.GAIT_DASH, "same-direction re-press maintains the tier")
+end }
+
+cases[#cases + 1] = { name = "movement: sustained hustle + double-tap stays capped at hustle (F-03)", fn = function()
+  local ev = {
+    { tick = 1, player = 1, mask = input.mask({ "right" }) },
+    { tick = 3, player = 1, mask = 0 },
+    { tick = 5, player = 1, mask = input.mask({ "right" }) },
+    { tick = 7, player = 1, mask = 0 },
+    { tick = 9, player = 1, mask = input.mask({ "right" }) }, -- hustle
+  }
+  local t = 9 + movement.TAP_WINDOW + 20
+  ev[#ev + 1] = { tick = t + 1, player = 1, mask = 0 }
+  ev[#ev + 1] = { tick = t + 2, player = 1, mask = input.mask({ "right" }) }
+  ev[#ev + 1] = { tick = t + 4, player = 1, mask = 0 }
+  ev[#ev + 1] = { tick = t + 5, player = 1, mask = input.mask({ "right" }) }
+  local w = run(t + 12, ev)
+  T.eq(w.players[1].gait, movement.GAIT_HUSTLE)
+end }
+
+cases[#cases + 1] = { name = "movement: sustained idle decays the sprint tier (F-03)", fn = function()
+  local ev, t = dash_then_hold(10)
+  ev[#ev + 1] = { tick = t + 1, player = 1, mask = 0 } -- release and stay idle
+  local w = run(t + 1 + movement.TAP_WINDOW + 5, ev)
+  T.eq(w.players[1].gait, movement.GAIT_IDLE, "long idle forgets the sprint tier")
+  T.eq(w.players[1].vx, 0)
+end }
+
+cases[#cases + 1] = { name = "movement: direction change while dashing resets to walk (F-03)", fn = function()
+  local ev, t = dash_then_hold(10)
+  -- change to a NEW direction (up) from neutral
+  ev[#ev + 1] = { tick = t + 1, player = 1, mask = 0 }
+  ev[#ev + 1] = { tick = t + 2, player = 1, mask = input.mask({ "up" }) }
+  local w = run(t + 8, ev)
+  T.eq(w.players[1].gait, movement.GAIT_WALK, "a new direction starts walk")
+end }
+
+cases[#cases + 1] = { name = "movement: slow double-tap from idle never dashes (timeout, F-03)", fn = function()
+  local gap = movement.TAP_WINDOW + 5
+  local w = run(60, {
+    { tick = 1, player = 1, mask = input.mask({ "right" }) },
+    { tick = 3, player = 1, mask = 0 },
+    { tick = 3 + gap, player = 1, mask = input.mask({ "right" }) },
+  })
+  T.eq(w.players[1].gait, movement.GAIT_WALK)
+end }
+
 return cases

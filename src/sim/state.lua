@@ -35,8 +35,9 @@ function state.hash_hex(s)
 end
 
 function state.serialize(world)
+  local movement = require("src.data.movement")
   local lines = {
-    "gol4-state-v3",
+    "gol4-state-v4",
     string.format("tick=%d", world.tick),
     string.format("paused=%d", world.paused and 1 or 0),
     string.format("rng=%d", world.rng.s),
@@ -57,8 +58,13 @@ function state.serialize(world)
     lines[#lines + 1] = string.format("p%d.state=%d", p.id, p.state)
     lines[#lines + 1] = string.format("p%d.tap_dir=%d", p.id, p.tap_dir)
     lines[#lines + 1] = string.format("p%d.tap_tick=%d", p.id, p.tap_tick)
+    -- F-03: idle-decay reference tick is future-affecting (gait reset) -> canonical.
+    lines[#lines + 1] = string.format("p%d.last_dir=%d", p.id, p.last_dir_tick)
     lines[#lines + 1] = string.format("p%d.land=%d", p.id, p.land_timer)
     lines[#lines + 1] = string.format("p%d.mask=%d", p.id, p.mask)
+    -- F-01: run_rank drives speed and is settable via sim.new(opts.ranks); it is
+    -- future-affecting state and must be hashed (stable integer code A-D -> 1-4).
+    lines[#lines + 1] = string.format("p%d.rank=%d", p.id, movement.RANK_CODE[p.run_rank])
   end
   -- G2: the scrolling camera is sim state (deterministic scrolling replays).
   lines[#lines + 1] = string.format("cam.x=%d", world.cam.x)
