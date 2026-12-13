@@ -37,8 +37,10 @@ function cli.read_file(path)
   return s
 end
 
+-- Binary write: artifacts must be byte-identical across platforms (Windows
+-- text mode would translate \n to \r\n and break canonical comparisons).
 function cli.write_file(path, s)
-  local f = io.open(path, "w")
+  local f = io.open(path, "wb")
   if not f then cli.die("cannot write " .. tostring(path)) end
   f:write(s)
   f:close()

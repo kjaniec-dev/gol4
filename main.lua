@@ -60,7 +60,7 @@ function love.update(dt)
     if smoke.t >= smoke.scenario.ticks then
       local hash = state.hash(smoke.world)
       local path = os.getenv("GOL4_SMOKE_OUT") or "smoke_hash.txt"
-      local f = assert(io.open(path, "w"))
+      local f = assert(io.open(path, "wb"))
       f:write(hash .. "\n")
       f:close()
       print("GOL4_SMOKE_HASH=" .. hash)

@@ -53,7 +53,8 @@ function trace.capture(scenario)
 end
 
 function trace.write_jsonl(path, header, records)
-  local f = assert(io.open(path, "w"))
+  -- Binary mode: canonical LF line endings on every platform.
+  local f = assert(io.open(path, "wb"))
   f:write(json.encode(header), "\n")
   for _, r in ipairs(records) do
     f:write(json.encode(r), "\n")
