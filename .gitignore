@@ -2,6 +2,10 @@
 .worktrees/
 .serena/
 
+# Build / test artifacts
+build/
+smoke_hash.txt
+
 # Never commit copyrighted reference material (see AGENTS.md).
 # Original/licensed assets under assets/ are allowed; these patterns target
 # commercial ROMs, rips, and extracted reference dumps only.
@@ -11,6 +15,11 @@
 *.nsf
 *.zip
 *.7z
+*.fm2
+*.mcm
+*.mcr
 roms/
 assets_dump/
 reference_assets/
+reference_dumps/
+tools/measurements/raw/

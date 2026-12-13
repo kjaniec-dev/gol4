@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    name: Lint & syntax (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install LuaJIT + luacheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y luajit luarocks
+          sudo luarocks install luacheck
+      - name: make lint
+        run: make lint
+
+  test:
+    name: Headless tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install LuaJIT (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y luajit
+
+      - name: Install LuaJIT (macOS)
+        if: runner.os == 'macOS'
+        run: brew install luajit
+
+      - name: Set up MSYS2 (Windows)
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: mingw-w64-x86_64-luajit make
+
+      - name: make test + smoke (POSIX)
+        if: runner.os != 'Windows'
+        run: make test && make smoke
+
+      - name: make test + smoke (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: make test && make smoke
+
+      - name: Record platform hash
+        run: cp build/hash_headless.txt "build/hash_${{ matrix.os }}.txt"
+
+      - name: Upload platform hash
+        uses: actions/upload-artifact@v4
+        with:
+          name: hash-${{ matrix.os }}
+          path: build/hash_${{ matrix.os }}.txt
+
+  cross-platform-hash:
+    name: Cross-platform canonical hash
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download platform hashes
+        uses: actions/download-artifact@v4
+        with:
+          pattern: hash-*
+          merge-multiple: true
+          path: hashes
+      - name: All platforms must agree
+        run: |
+          cd hashes
+          first="$(cat hash_ubuntu-latest.txt)"
+          for f in hash_*.txt; do
+            echo "$f: $(cat "$f")"
+            if [ "$(cat "$f")" != "$first" ]; then
+              echo "MISMATCH: $f differs from hash_ubuntu-latest.txt"
+              exit 1
+            fi
+          done
+          echo "All platforms agree: $first"
+
+  love-smoke:
+    name: LÖVE 11.5 smoke (Linux, xvfb)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download headless Linux hash
+        uses: actions/download-artifact@v4
+        with:
+          name: hash-ubuntu-latest
+          path: headless
+      - name: Install xvfb + LÖVE 11.5 AppImage
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgl1 libopenal1
+          curl -fsSL -o love.AppImage \
+            https://github.com/love2d/love/releases/download/11.5/love-11.5-x86_64.AppImage
+          chmod +x love.AppImage
+          ./love.AppImage --appimage-extract
+      - name: Run LÖVE smoke under a virtual X server
+        env:
+          SDL_AUDIODRIVER: dummy
+          SDL_VIDEODRIVER: x11
+          GOL4_SMOKE_OUT: ${{ github.workspace }}/build/smoke_hash.txt
+        run: |
+          mkdir -p build
+          xvfb-run -a ./squashfs-root/AppRun . --smoke
+      - name: LÖVE runtime hash must equal headless hash
+        run: |
+          test "$(cat build/smoke_hash.txt)" = "$(cat headless/hash_ubuntu-latest.txt)"
+          echo "LÖVE runtime and headless sim agree: $(cat build/smoke_hash.txt)"

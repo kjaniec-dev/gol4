@@ -1,1 +1,63 @@
-# gol4
+# GOL4
+
+Faithful clean-room recreation of the gameplay of *Kunio-kun no Nekketsu
+Soccer League* (Famicom, 1993) — "Goal 3". **Parity is the spec**; see
+`AGENTS.md` for the working agreement and `docs/MASTER_PLAN.md` for the
+roadmap. Current milestone: **G1 — project foundation & CI** (no production
+gameplay yet).
+
+## Requirements
+
+- [LÖVE 11.5](https://love2d.org/) (LuaJIT) to run the game.
+- LuaJIT only for the headless test suite and measurement tools.
+- Optional: `luacheck` for linting.
+
+## Commands
+
+```sh
+make test    # headless deterministic test suite (LuaJIT, no LÖVE needed)
+make check   # lint + syntax check + tests
+make run     # launch the game (love .)
+make smoke   # headless capture of the canonical smoke scenario + state hash
+```
+
+Controls (G1 placeholder): arrows = D-pad, Z = A, X = B, Enter = START
+(pause), Right Shift = SELECT; gamepads 1–4 map to players 1–4. F11 toggles
+fullscreen, Esc quits.
+
+## Layout
+
+```
+src/sim/      deterministic simulation (fixed-point, seeded RNG, 60 Hz, headless)
+src/render/   LÖVE drawing: 256x240 canvas, integer scaling, interpolation
+src/input/    keyboard/gamepad -> logical masks (sim sees ordered masks only)
+src/data/     team/player/attribute/move/surface schemas + G1 placeholders
+src/scenes/   boot -> placeholder match
+src/audio/    audio boundary (placeholder; never feeds the sim)
+tests/        headless unit + deterministic replay tests (golden hashes)
+tools/        measurement harness (isolated from production runtime)
+docs/         master plan, reference spec, parity matrix, sources
+```
+
+## Determinism
+
+The simulation is a pure function of (initial state, seed, ordered input
+stream) at a fixed 60 Hz tick, using integer/fixed-point math only. Canonical
+state hashes are compared across Linux/macOS/Windows in CI, and the LÖVE
+runtime smoke test must reproduce the headless hash exactly. The GOL4 sim
+clock is deliberately separate from the original emulator frame clock
+(NTSC NES ≈ 60.0985 Hz); reference-trace comparison aligns them explicitly.
+
+## Measurement harness
+
+`tools/README.md` + `tools/trace_format.md`: capture GOL4 traces, import
+owner-provided emulator traces (FCEUX `.fm2` movies, CSV RAM watches) with
+mandatory evidence metadata, and compare with per-variable tolerance. No ROM
+or complete RAM map is required to use the tooling; fixtures are synthetic.
+
+## CI
+
+GitHub-hosted runners: lint (Linux), headless tests on Linux/macOS/Windows,
+cross-platform canonical hash comparison, and a LÖVE 11.5 smoke test under
+xvfb (Linux). Native launch on macOS/Windows is owner acceptance, not a CI
+claim.
