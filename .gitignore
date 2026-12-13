@@ -1,0 +1,16 @@
+# Worktrees / tooling
+.worktrees/
+.serena/
+
+# Never commit copyrighted reference material (see AGENTS.md).
+# Original/licensed assets under assets/ are allowed; these patterns target
+# commercial ROMs, rips, and extracted reference dumps only.
+*.nes
+*.fds
+*.rom
+*.nsf
+*.zip
+*.7z
+roms/
+assets_dump/
+reference_assets/
