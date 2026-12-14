@@ -1,5 +1,7 @@
--- Original clean-room directional pixel art for G3 (MASTER_PLAN amendment 1).
--- Hand-authored sprite maps; NOTHING extracted from the original game.
+-- Original clean-room directional pixel art for G3 (MASTER_PLAN amendment 1),
+-- extended with G4 action poses (kick/shoot/slide; legs only, heads/torsos
+-- reused — no asset redesign). Hand-authored sprite maps; NOTHING extracted
+-- from the original game.
 -- Proportions follow the documented super-deformed style (large expressive head,
 -- compact body; REFERENCE_SPEC §16, AR-01) on the G2-approved 16x24 canvas.
 --
@@ -299,6 +301,52 @@ local SIDE_LEGS_LAND = {
   "................",
 }
 
+-- G4 action legs (pass / shoot / slide-tackle). Heads and torsos are REUSED
+-- from the G3 set (no asset redesign); only the legs change. Pose character
+-- is provisional; frame counts/cadence pending measurement queue #3/#9.
+local LEGS_KICK = { -- pass: kicking foot planted forward, short follow-through
+  "...oss..sso.....",
+  "...occ..cco.....",
+  "...occ..cco.....",
+  "..obbo.obbbo....",
+  "..oooo.ooooo....",
+}
+local LEGS_SHOOT = { -- shot: kicking leg extended further (big swing)
+  "...oss..sso.....",
+  "...occ..cco.....",
+  "...occ..ccco....",
+  "..obbo...obbo...",
+  "..oooo...oooo...",
+}
+local LEGS_SLIDE = { -- slide tackle: low lunge, legs spread wide
+  "..oss....sso....",
+  ".occ......cco...",
+  "obbo.......cco..",
+  "oooo.......obbo.",
+  "...........oooo.",
+}
+local SIDE_LEGS_KICK = { -- profile: kicking leg extended forward (right)
+  "....oss.sso.....",
+  "....occ.cco.....",
+  "....occ.ccccbo..",
+  "...obbo..oooo...",
+  "...oooo.........",
+}
+local SIDE_LEGS_SHOOT = { -- profile: full follow-through extension
+  "....oss.sso.....",
+  "...occ..cco.....",
+  "...occ..ccccbo..",
+  "..obbo...oooo...",
+  "..oooo..........",
+}
+local SIDE_LEGS_SLIDE = { -- profile: horizontal lunge, trailing leg back
+  "...oss...sso....",
+  "..occ.....cco...",
+  ".obbo......ccbo.",
+  ".oooo......oooo.",
+  "................",
+}
+
 local function compose(head, torso, legs)
   local m = {}
   for _, r in ipairs(head) do m[#m + 1] = r end
@@ -317,6 +365,9 @@ sprites.POSES = {
              compose(FRONT_HEAD, FRONT_TORSO_WB, LEGS_RUN_B) },
     jump = { compose(FRONT_HEAD, FRONT_TORSO, LEGS_JUMP) },
     land = { compose(FRONT_HEAD, FRONT_TORSO, LEGS_LAND) },
+    kick = { compose(FRONT_HEAD, FRONT_TORSO, LEGS_KICK) },
+    shoot = { compose(FRONT_HEAD, FRONT_TORSO, LEGS_SHOOT) },
+    slide = { compose(FRONT_HEAD, FRONT_TORSO, LEGS_SLIDE) },
   },
   back = {
     idle = { compose(BACK_HEAD, BACK_TORSO, LEGS_IDLE) },
@@ -326,6 +377,9 @@ sprites.POSES = {
              compose(BACK_HEAD, BACK_TORSO_WB, LEGS_RUN_B) },
     jump = { compose(BACK_HEAD, BACK_TORSO, LEGS_JUMP) },
     land = { compose(BACK_HEAD, BACK_TORSO, LEGS_LAND) },
+    kick = { compose(BACK_HEAD, BACK_TORSO, LEGS_KICK) },
+    shoot = { compose(BACK_HEAD, BACK_TORSO, LEGS_SHOOT) },
+    slide = { compose(BACK_HEAD, BACK_TORSO, LEGS_SLIDE) },
   },
   side = {
     idle = { compose(SIDE_HEAD, SIDE_TORSO, SIDE_LEGS_IDLE) },
@@ -335,6 +389,9 @@ sprites.POSES = {
              compose(SIDE_HEAD, SIDE_TORSO_WB, SIDE_LEGS_RUN_B) },
     jump = { compose(SIDE_HEAD, SIDE_TORSO, SIDE_LEGS_JUMP) },
     land = { compose(SIDE_HEAD, SIDE_TORSO, SIDE_LEGS_LAND) },
+    kick = { compose(SIDE_HEAD, SIDE_TORSO, SIDE_LEGS_KICK) },
+    shoot = { compose(SIDE_HEAD, SIDE_TORSO, SIDE_LEGS_SHOOT) },
+    slide = { compose(SIDE_HEAD, SIDE_TORSO, SIDE_LEGS_SLIDE) },
   },
   frontdiag = {
     idle = { compose(FRONTDIAG_HEAD, FRONTDIAG_TORSO, LEGS_IDLE) },
@@ -344,6 +401,9 @@ sprites.POSES = {
              compose(FRONTDIAG_HEAD, FRONTDIAG_TORSO_WB, LEGS_RUN_B) },
     jump = { compose(FRONTDIAG_HEAD, FRONTDIAG_TORSO, LEGS_JUMP) },
     land = { compose(FRONTDIAG_HEAD, FRONTDIAG_TORSO, LEGS_LAND) },
+    kick = { compose(FRONTDIAG_HEAD, FRONTDIAG_TORSO, LEGS_KICK) },
+    shoot = { compose(FRONTDIAG_HEAD, FRONTDIAG_TORSO, LEGS_SHOOT) },
+    slide = { compose(FRONTDIAG_HEAD, FRONTDIAG_TORSO, LEGS_SLIDE) },
   },
   backdiag = {
     idle = { compose(BACKDIAG_HEAD, BACKDIAG_TORSO, LEGS_IDLE) },
@@ -353,6 +413,9 @@ sprites.POSES = {
              compose(BACKDIAG_HEAD, BACKDIAG_TORSO_WB, LEGS_RUN_B) },
     jump = { compose(BACKDIAG_HEAD, BACKDIAG_TORSO, LEGS_JUMP) },
     land = { compose(BACKDIAG_HEAD, BACKDIAG_TORSO, LEGS_LAND) },
+    kick = { compose(BACKDIAG_HEAD, BACKDIAG_TORSO, LEGS_KICK) },
+    shoot = { compose(BACKDIAG_HEAD, BACKDIAG_TORSO, LEGS_SHOOT) },
+    slide = { compose(BACKDIAG_HEAD, BACKDIAG_TORSO, LEGS_SLIDE) },
   },
 }
 
@@ -387,6 +450,13 @@ function sprites.anim_for_state(state)
   return STATE_ANIM[state] or "idle"
 end
 
+-- G4 action pose codes (data.ball.ACTION) -> animation name. An active action
+-- pose overrides the movement animation (kick/shoot/slide are single-frame).
+local ACTION_ANIM = { [1] = "kick", [2] = "shoot", [3] = "slide" }
+function sprites.anim_for_action(action)
+  return ACTION_ANIM[action]
+end
+
 -- Frame cadence (ticks per frame) per animation. PROVISIONAL (ESTIMATED).
 -- Hustle (gait 3) cycles the run faster than dash (gait 2).
 function sprites.frame_index(anim, tick, gait)
@@ -399,10 +469,12 @@ function sprites.frame_index(anim, tick, gait)
   return 0 -- idle / jump / land are single-frame
 end
 
--- Resolve the frame map for a player at a tick. Pure.
+-- Resolve the frame map for a player at a tick. Pure. G4: an active action
+-- pose (kick/shoot/slide) overrides the movement animation.
 function sprites.frame_for(player, tick)
   local view, flip = sprites.view_for_face(player.face)
-  local anim = sprites.anim_for_state(player.state)
+  local anim = sprites.anim_for_action(player.action or 0)
+    or sprites.anim_for_state(player.state)
   local frames = sprites.POSES[view][anim]
   local idx = sprites.frame_index(anim, tick, player.gait)
   return frames[idx + 1], flip

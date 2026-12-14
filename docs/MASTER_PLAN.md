@@ -447,3 +447,24 @@ re-press maintains tier; new direction resets; sustained idle decays). Added `te
 F-01/F-03 regressions (283 headless tests). Goldens regenerated (v4 + behavior): g1-smoke `f72a8c4b`,
 g1-four-player `151e61ba`, g2-scroll `5f0b7d35` (camera trace unchanged), g3-movement `8a7dc1d2`,
 g3-jump `0ad149c4`. Existing visual evidence byte-identical (no asset redesign). Still Draft; no G4.
+**G4 (this branch, `g4/ball-physics`):** deterministic ball physics & dribbling establishing the
+foundation for the first playable match (G5). Free ball on fixed-point X/Y/Z with gravity, bounce
+restitution, ground friction, air drag, bounce→roll→rest transitions, playable-boundary clamp +
+out-of-play hook; explicit possession with height-aware grounded pickup, deterministic nearest/
+lowest-id simultaneous tie-break, kicker re-acquisition lock, control-radius loss, and direct
+transfer via the minimal slide-tackle steal; dribbling through periodic touches per gait (walk/dash/
+hustle), not rigid attachment; jump-with-ball carry; basic pass/shot impulses; vertical float,
+heel lift, and a deterministic A+B context precedence (single A/B delayed `AB_WINDOW` so staggered
+presses never fire separate pass+shot; A+B without possession stays the G3 jump). Wet/electrified/
+sand canonical hooks (no G11/G12 mechanics) + presentation-only wet blue tint. Original 8×8 ball
+(4 rolling frames, elevation-independent ground shadow, depth by ground y) + kick/shoot/slide action
+poses reusing the G3 heads/torsos. Camera keeps the approved player-follow, with a minimal
+PROVISIONAL free-ball-flight extension; G1–G3 camera traces unchanged. All tuning centralized in
+`src/data/ball.lua`, tagged PROVISIONAL (ESTIMATED) pending measurement queue #3; the ball *model* is
+DOCUMENTED (S1/S2/S4/S9/S10). G3 movement unchanged when the player has no ball. Canonical
+serialization v4→v5 (ball block + action-intent fields); G1–G3 goldens regenerated for the
+serialization change ONLY (player+camera state verified byte-identical when v5 additions stripped).
+New `g4-ball-physics`/`g4-dribbling`/`g4-possession-transfer` golden replays; 348 headless tests.
+Playable keyboard-only test scene with deterministic reset (R) and 2-player training toggle (T).
+Visual evidence: `docs/evidence/g4/`. No match lifecycle, scoring, AI, keepers, advanced combat,
+special shots, or surface/weather systems (G5+). Draft PR; awaiting review + owner approval.

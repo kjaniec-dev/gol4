@@ -1,0 +1,251 @@
+-- GOL4 deterministic ball simulation (G4). Pure fixed-point; no love, no
+-- wall-clock, no render feedback. Runs headless. All tuning constants live in
+-- src/data/ball.lua (PROVISIONAL/ESTIMATED, measurement queue #3).
+--
+-- Model (DOCUMENTED shape, S1/S4/S9/S10; numbers ESTIMATED):
+--   * free ball: fixed-point X/Y/Z, gravity, bounce restitution, ground
+--     friction, air drag, bounce->roll->rest transitions, playable-boundary
+--     clamp + out-of-play hook (set pieces are G5);
+--   * possession: explicit owner; field players control with their FEET
+--     (only keepers catch, S4 — keeper mechanics are G7). Pickup is
+--     height-aware and grounded-only; simultaneous pickup resolves by nearest
+--     distance then lowest player id (deterministic);
+--   * dribbling: periodic touches toward a lead point ahead of the owner
+--     (cadence per gait), NOT rigid attachment; control is lost when the ball
+--     leaves the control radius (sharp turns at speed);
+--   * jump-with-ball carries the ball; float/heel-lift release it.
+
+local fx = require("src.sim.fixed")
+local balldata = require("src.data.ball")
+local movement = require("src.data.movement")
+local pitch = require("src.data.pitch")
+
+local ball = {}
+
+-- Pure geometry helpers (re-exported from data/ball for sim-side callers).
+ball.dist2 = balldata.dist2
+ball.radius2 = balldata.radius2
+
+local X_MIN = fx.from_int(pitch.PLAY_X0)
+local X_MAX = fx.from_int(pitch.PLAY_X1)
+local Y_MIN = fx.from_int(pitch.PLAY_Y0)
+local Y_MAX = fx.from_int(pitch.PLAY_Y1)
+
+function ball.new()
+  return {
+    x = fx.from_int(balldata.START_X),
+    y = fx.from_int(balldata.START_Y),
+    z = 0,
+    vx = 0, vy = 0, vz = 0,
+    px = fx.from_int(balldata.START_X), -- render interpolation only
+    py = fx.from_int(balldata.START_Y),
+    pz = 0,
+    owner = 0,                  -- player id, 0 = free
+    state = balldata.STATE.ROLL,
+    touch_timer = 0,            -- ticks until the next dribble touch
+    lock_player = 0,            -- kicker who cannot re-acquire until lock expires
+    lock_tick = -1000,
+    -- Environmental hooks (G11/G12): canonical flags, no G4 mechanics.
+    wet = balldata.WET_DEFAULT,
+    electrified = balldata.ELECTRIFIED_DEFAULT,
+    buried = balldata.BURIED_DEFAULT,
+    -- Out-of-play hook (G5 set pieces consume this).
+    out_side = balldata.OUT.NONE,
+    out_tick = -1000,
+  }
+end
+
+-- Clamp a free ball to the playable rectangle; record the out-of-play hook.
+-- PROVISIONAL boundary behavior (wall-stop) until G5 rules: the hook, not the
+-- stop, is the milestone deliverable.
+local function clamp_free(b, tick)
+  if b.x < X_MIN then
+    b.x, b.vx = X_MIN, 0
+    b.out_side, b.out_tick = balldata.OUT.LEFT, tick
+  elseif b.x > X_MAX then
+    b.x, b.vx = X_MAX, 0
+    b.out_side, b.out_tick = balldata.OUT.RIGHT, tick
+  end
+  if b.y < Y_MIN then
+    b.y, b.vy = Y_MIN, 0
+    b.out_side, b.out_tick = balldata.OUT.FAR, tick
+  elseif b.y > Y_MAX then
+    b.y, b.vy = Y_MAX, 0
+    b.out_side, b.out_tick = balldata.OUT.NEAR, tick
+  end
+end
+
+local function clamp_held(b)
+  b.x = fx.clamp(b.x, X_MIN, X_MAX)
+  b.y = fx.clamp(b.y, Y_MIN, Y_MAX)
+end
+
+-- One tick of FREE-ball physics (ground roll or ballistic flight).
+function ball.step_free(b, tick)
+  b.px, b.py, b.pz = b.x, b.y, b.z
+  if b.z > 0 or b.vz ~= 0 then
+    -- Ballistic flight: gravity + mild per-axis air drag.
+    b.vz = b.vz - balldata.GRAVITY
+    b.z = b.z + b.vz
+    b.vx = movement.approach(b.vx, 0, balldata.AIR_DRAG)
+    b.vy = movement.approach(b.vy, 0, balldata.AIR_DRAG)
+    b.x = b.x + b.vx
+    b.y = b.y + b.vy
+    if b.z <= 0 then
+      b.z = 0
+      local impact = -b.vz
+      local rebound = fx.mul(impact, balldata.BOUNCE_REST)
+      if rebound >= balldata.BOUNCE_MIN_VZ then
+        -- Bounce: restitution + horizontal damping.
+        b.vz = rebound
+        b.vx = fx.mul(b.vx, balldata.BOUNCE_HDAMP)
+        b.vy = fx.mul(b.vy, balldata.BOUNCE_HDAMP)
+      else
+        -- Too slow to bounce again: settle into rolling.
+        b.vz = 0
+      end
+    end
+    b.state = (b.z > 0 or b.vz ~= 0) and balldata.STATE.FLY or balldata.STATE.ROLL
+  else
+    -- Ground roll: friction toward rest, snap below REST_EPS.
+    b.vx = movement.approach(b.vx, 0, balldata.ROLL_FRICTION)
+    b.vy = movement.approach(b.vy, 0, balldata.ROLL_FRICTION)
+    if math.abs(b.vx) < balldata.REST_EPS and math.abs(b.vy) < balldata.REST_EPS then
+      b.vx, b.vy = 0, 0
+    end
+    b.x = b.x + b.vx
+    b.y = b.y + b.vy
+    b.state = balldata.STATE.ROLL
+  end
+  clamp_free(b, tick)
+end
+
+-- Kick impulse (pass / shot / float / heel lift / free-ball first touch).
+-- Releases possession and locks the kicker out of re-acquiring for KICK_LOCK
+-- ticks; other players may intercept immediately. Per-axis diagonal speed is
+-- the classic Technos model (consistent with movement.DIAG = 1).
+function ball.kick(b, kicker, dx, dy, speed, vz, tick)
+  b.vx = dx * speed
+  b.vy = dy * speed
+  b.vz = vz
+  b.owner = 0
+  b.lock_player = kicker
+  b.lock_tick = tick
+  b.touch_timer = 0
+  b.state = (vz ~= 0 or b.z > 0) and balldata.STATE.FLY or balldata.STATE.ROLL
+end
+
+-- Direct possession transfer (minimal slide-tackle steal; no knockdown — G8).
+function ball.give(b, player_id)
+  b.owner = player_id
+  b.state = balldata.STATE.HELD
+  b.touch_timer = 0
+  b.lock_player = 0
+  b.lock_tick = -1000
+end
+
+-- Height-aware, grounded-only pickup eligibility for one player.
+local function eligible(b, p, tick)
+  if p.z ~= 0 or p.vz ~= 0 then return false end -- feet only, no aerial grabs
+  if b.z > balldata.PICKUP_MAX_Z then return false end
+  if b.lock_player == p.id and (tick - b.lock_tick) <= balldata.KICK_LOCK then
+    return false
+  end
+  return ball.dist2(b.x, b.y, p.x, p.y) <= balldata.radius2(balldata.PICKUP_RADIUS)
+end
+
+-- Resolve pickup of a free ball: nearest eligible player wins; exact distance
+-- ties break by lowest player id (players iterate id-ascending). Deterministic.
+function ball.resolve_pickup(b, players, tick)
+  if b.owner ~= 0 then return nil end
+  local best, best_d2 = nil, nil
+  for _, p in ipairs(players) do
+    if eligible(b, p, tick) then
+      local d2 = ball.dist2(b.x, b.y, p.x, p.y)
+      if not best or d2 < best_d2 then
+        best, best_d2 = p, d2
+      end
+    end
+  end
+  if best then
+    ball.give(b, best.id)
+    return best.id
+  end
+  return nil
+end
+
+-- Place the ball at the owner's feet (idle control / carry). Facing offset.
+local function at_feet(b, p)
+  local dx, dy = balldata.face_dir(p.face)
+  b.x = p.x + dx * balldata.FOOT_OFF * fx.SCALE
+  b.y = p.y + dy * balldata.FOOT_OFF * fx.SCALE
+  b.vx, b.vy = 0, 0
+  clamp_held(b)
+end
+
+-- One tick of POSSESSED-ball control (dribble touches / carry / idle).
+-- Returns true if control was lost this tick (ball becomes free).
+function ball.step_held(b, p, _tick)
+  b.px, b.py, b.pz = b.x, b.y, b.z
+  if p.z > 0 or p.vz ~= 0 then
+    -- Jump WITH ball: carried at the owner's feet, elevation follows.
+    local dx, dy = balldata.face_dir(p.face)
+    b.x = p.x + dx * balldata.FOOT_OFF * fx.SCALE
+    b.y = p.y + dy * balldata.FOOT_OFF * fx.SCALE
+    b.z = p.z
+    b.vx, b.vy, b.vz = p.vx, p.vy, p.vz
+    clamp_held(b)
+    b.state = balldata.STATE.HELD
+    return false
+  end
+  b.z, b.vz = 0, 0
+
+  -- Control loss: ball left the control radius (e.g. sharp turn at speed).
+  if ball.dist2(b.x, b.y, p.x, p.y) > balldata.radius2(balldata.CONTROL_RADIUS) then
+    b.owner = 0
+    b.state = balldata.STATE.ROLL
+    return true
+  end
+
+  local moving = (p.vx ~= 0 or p.vy ~= 0)
+  if not moving then
+    -- Idle: ball rests at the feet (stationary control, not a touch).
+    at_feet(b, p)
+    b.touch_timer = 0
+    b.state = balldata.STATE.HELD
+    return false
+  end
+
+  -- Dribble touch cadence by gait tier (walk/dash/hustle).
+  b.touch_timer = b.touch_timer - 1
+  if b.touch_timer <= 0 then
+    local gait = p.gait >= movement.GAIT_WALK and p.gait or movement.GAIT_WALK
+    local period = balldata.TOUCH_PERIOD[gait] or balldata.TOUCH_PERIOD[1]
+    local dx, dy = balldata.face_dir(p.face)
+    -- Touch toward a lead point DRIBBLE_REACH ahead of the owner: velocity =
+    -- owner velocity + (target - ball) / period. The ball stays ahead but
+    -- inside the control radius; friction between touches shrinks the lead.
+    local tx = p.x + dx * balldata.DRIBBLE_REACH * fx.SCALE
+    local ty = p.y + dy * balldata.DRIBBLE_REACH * fx.SCALE
+    local per = fx.from_int(period)
+    b.vx = p.vx + fx.div(tx - b.x, per)
+    b.vy = p.vy + fx.div(ty - b.y, per)
+    b.touch_timer = period
+  end
+  -- Ground roll between touches (friction + boundary).
+  b.vx = movement.approach(b.vx, 0, balldata.ROLL_FRICTION)
+  b.vy = movement.approach(b.vy, 0, balldata.ROLL_FRICTION)
+  b.x = b.x + b.vx
+  b.y = b.y + b.vy
+  clamp_held(b)
+  b.state = balldata.STATE.HELD
+  -- Re-check control after the touch integration.
+  if ball.dist2(b.x, b.y, p.x, p.y) > balldata.radius2(balldata.CONTROL_RADIUS) then
+    b.owner = 0
+    b.state = balldata.STATE.ROLL
+    return true
+  end
+  return false
+end
+
+return ball

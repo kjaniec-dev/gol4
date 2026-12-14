@@ -1,33 +1,30 @@
--- G3 gameplay GIF scenario: a continuous movement + jump sequence captured
--- frame-by-frame by `love . --gif` (main.lua) and assembled into an animated GIF
--- by tools/make_evidence.py. Demonstrates walk -> dash -> jump -> landing ->
--- recovery -> turn. Render-side evidence only; feeds nothing into the sim.
+-- G4 gameplay GIF scenario: acquire the ball -> walk dribble -> double-tap dash
+-- dribble -> shot -> ballistic flight / bounce / roll (camera follows the free
+-- ball). Captured frame-by-frame by `love . --gif` (main.lua) and assembled by
+-- tools/make_evidence_g4.py. Render-side evidence only; feeds nothing into sim.
 local input = require("src.sim.input")
 
+local UP = input.mask({ "up" })
 local RIGHT = input.mask({ "right" })
-local LEFT = input.mask({ "left" })
-local AB = input.mask({ "a", "b" })
+local B = input.mask({ "b" })
 
 return {
-  name = "g3-gameplay",
+  name = "g4-gameplay",
   seed = 20261213,
   players = 1,
-  ticks = 150,
+  ticks = 140,
   stride = 1, -- capture every tick
   events = {
-    -- double-tap dash right
-    { tick = 1, player = 1, mask = RIGHT },
-    { tick = 3, player = 1, mask = 0 },
-    { tick = 5, player = 1, mask = RIGHT },
-    -- dashing jump
-    { tick = 40, player = 1, mask = input.mask({ "right", "a", "b" }) },
-    { tick = 41, player = 1, mask = RIGHT },
-    { tick = 75, player = 1, mask = 0 },
-    -- turn and walk left
-    { tick = 95, player = 1, mask = LEFT },
-    { tick = 130, player = 1, mask = 0 },
-    -- straight-up jump
-    { tick = 135, player = 1, mask = AB },
-    { tick = 136, player = 1, mask = 0 },
+    -- approach + acquire the ball (24 px above centre)
+    { tick = 1, player = 1, mask = UP },
+    { tick = 30, player = 1, mask = 0 },        -- brief rest (gait decays)
+    -- double-tap dash dribble right
+    { tick = 45, player = 1, mask = RIGHT },
+    { tick = 47, player = 1, mask = 0 },
+    { tick = 49, player = 1, mask = RIGHT },
+    -- shot right: ball flies, bounces, rolls; camera follows the free ball
+    { tick = 75, player = 1, mask = RIGHT + B },
+    { tick = 76, player = 1, mask = RIGHT },
+    { tick = 95, player = 1, mask = 0 },
   },
 }

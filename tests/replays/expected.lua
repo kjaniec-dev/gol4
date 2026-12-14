@@ -46,10 +46,33 @@
 --   g2-scroll:      c197a026 (G3) -> 5f0b7d35 (G3 remediation)
 --   g3-movement:    3466405b (G3) -> 8a7dc1d2 (G3 remediation)
 --   g3-jump:        a5ee77c8 (G3) -> 0ad149c4 (G3 remediation)
+--
+-- G4 (2026-12-14): hashes regenerated because the canonical serialization grew to
+-- v5: the ball block (position/velocity/owner/state/touch/lock/wet/electrified/buried/
+-- out-hook) and per-player action-intent fields (pend_a/pend_b/action/action_timer)
+-- are now hashed. This is a serialization change, NOT a behavior change to G1-G3:
+-- the ball starts at rest 24 px above pitch centre, clear of every G1-G3 replay
+-- path, and no G1-G3 replay presses A/B near the ball or acquires it. Verified:
+-- stripping the v5 additions from each G1-G3 replay's final state reproduces its
+-- G3-remediation v4 hash EXACTLY (player + camera state byte-identical). The
+-- g2-scroll camera offset trace is also UNCHANGED (asserted in test_camera.lua).
+--   g1-smoke:       f72a8c4b (G3 remediation) -> 48f3f38a (G4, v5 serialization only)
+--   g1-four-player: 151e61ba (G3 remediation) -> bbdf56fd (G4, v5 serialization only)
+--   g2-scroll:      5f0b7d35 (G3 remediation) -> cee6074e (G4, v5 serialization only)
+--   g3-movement:    8a7dc1d2 (G3 remediation) -> dcdde39b (G4, v5 serialization only)
+--   g3-jump:        0ad149c4 (G3 remediation) -> 63059302 (G4, v5 serialization only)
+-- New G4 golden replays (ball physics / dribbling / possession transfer):
+--   g4-ball-physics:        2d142677 (shot flight+bounces+roll+out hook, float, heel lift)
+--   g4-dribbling:           498297f3 (walk/dash/hustle dribble, lane shift, turn, rest)
+--   g4-possession-transfer: b2946d7c (pass reception, slide-tackle steal, shot)
+-- All hashes independently re-verified with exact-integer Python (FNV-1a-add).
 return {
-  ["g1-smoke"] = "f72a8c4b",
-  ["g1-four-player"] = "151e61ba",
-  ["g2-scroll"] = "5f0b7d35",
-  ["g3-movement"] = "8a7dc1d2",
-  ["g3-jump"] = "0ad149c4",
+  ["g1-smoke"] = "48f3f38a",
+  ["g1-four-player"] = "bbdf56fd",
+  ["g2-scroll"] = "cee6074e",
+  ["g3-movement"] = "dcdde39b",
+  ["g3-jump"] = "63059302",
+  ["g4-ball-physics"] = "2d142677",
+  ["g4-dribbling"] = "498297f3",
+  ["g4-possession-transfer"] = "b2946d7c",
 }

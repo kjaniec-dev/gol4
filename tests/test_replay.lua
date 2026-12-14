@@ -21,6 +21,9 @@ local scenarios = {
   require("tests.replays.scroll"),
   require("tests.replays.movement"),
   require("tests.replays.jump"),
+  require("tests.replays.ball_physics"),
+  require("tests.replays.dribbling"),
+  require("tests.replays.possession_transfer"),
 }
 
 local cases = {}

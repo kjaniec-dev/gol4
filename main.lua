@@ -72,8 +72,9 @@ local function shots_update()
   end
   if shots.phase == "setup" then
     love.window.setMode(s.w, s.h, { resizable = true, highdpi = true })
-    shots.world = sim.new({ seed = 20261213, players = 2 })
-    shots.tl = input.timeline(s.ticks, 2, s.events)
+    local np = s.players or 2
+    shots.world = sim.new({ seed = 20261213, players = np })
+    shots.tl = input.timeline(s.ticks, np, s.events)
     for t = 1, s.ticks do
       sim.step(shots.world, shots.tl[t])
     end

@@ -34,6 +34,11 @@ function trace.flatten(world)
   -- G2: camera offsets are part of the deterministic trace (scroll replays).
   s.cam_x = world.cam.x
   s.cam_y = world.cam.y
+  -- G4: ball state for trajectory/possession comparison (measurement queue #3).
+  local b = world.ball
+  s.ball_x, s.ball_y, s.ball_z = b.x, b.y, b.z
+  s.ball_vx, s.ball_vy, s.ball_vz = b.vx, b.vy, b.vz
+  s.ball_owner, s.ball_state = b.owner, b.state
   return s
 end
 

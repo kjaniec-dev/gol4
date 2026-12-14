@@ -10,6 +10,8 @@ local RIGHT = input.mask({ "right" })
 local LEFT = input.mask({ "left" })
 local UP = input.mask({ "up" })
 local DOWN = input.mask({ "down" })
+local A = input.mask({ "a" })
+local B = input.mask({ "b" })
 local AB = input.mask({ "a", "b" })
 
 -- hold a direction from tick 1 through the capture tick (active movement)
@@ -78,4 +80,50 @@ return {
   { name = "window_2x", w = 512, h = 480, ticks = 1, events = {} },
   { name = "window_letterbox", w = 1024, h = 768, ticks = 60, events = dash_dir(RIGHT, 60) },
   { name = "window_wide", w = 1280, h = 720, ticks = 1, events = {} },
+
+  -- G4 ball physics & dribbling (original art; sim-driven poses). The ball
+  -- starts 24 px above centre; P1 walks up to acquire it (~tick 22).
+  { name = "ball_rest", w = 768, h = 720, players = 1, ticks = 1, events = {} },
+  { name = "dribble_walk", w = 768, h = 720, players = 1, ticks = 60, events = {
+    { tick = 1, player = 1, mask = UP }, { tick = 30, player = 1, mask = RIGHT } } },
+  { name = "dribble_dash", w = 768, h = 720, players = 1, ticks = 80, events = {
+    { tick = 1, player = 1, mask = UP }, { tick = 30, player = 1, mask = 0 },
+    { tick = 45, player = 1, mask = RIGHT }, { tick = 47, player = 1, mask = 0 },
+    { tick = 49, player = 1, mask = RIGHT } } },
+  { name = "dribble_hustle", w = 768, h = 720, players = 1, ticks = 85, events = {
+    { tick = 1, player = 1, mask = UP }, { tick = 30, player = 1, mask = 0 },
+    { tick = 45, player = 1, mask = RIGHT }, { tick = 47, player = 1, mask = 0 },
+    { tick = 49, player = 1, mask = RIGHT }, { tick = 51, player = 1, mask = 0 },
+    { tick = 53, player = 1, mask = RIGHT } } },
+  { name = "pass", w = 768, h = 720, players = 1, ticks = 46, events = {
+    { tick = 1, player = 1, mask = UP }, { tick = 30, player = 1, mask = RIGHT },
+    { tick = 40, player = 1, mask = RIGHT + A }, { tick = 41, player = 1, mask = RIGHT } } },
+  { name = "shot_flight", w = 768, h = 720, players = 1, ticks = 49, events = {
+    { tick = 1, player = 1, mask = UP }, { tick = 30, player = 1, mask = RIGHT },
+    { tick = 40, player = 1, mask = RIGHT + B }, { tick = 41, player = 1, mask = RIGHT } } },
+  -- float then step away so the ball bounces freely; capture at the first rebound apex
+  { name = "ball_bounce", w = 768, h = 720, players = 1, ticks = 77, events = {
+    { tick = 1, player = 1, mask = UP }, { tick = 30, player = 1, mask = 0 },
+    { tick = 50, player = 1, mask = AB }, { tick = 51, player = 1, mask = LEFT } } },
+  { name = "float_apex", w = 768, h = 720, players = 1, ticks = 62, events = {
+    { tick = 1, player = 1, mask = UP }, { tick = 30, player = 1, mask = 0 },
+    { tick = 50, player = 1, mask = AB }, { tick = 51, player = 1, mask = 0 } } },
+  { name = "heel_lift", w = 768, h = 720, players = 1, ticks = 58, events = {
+    { tick = 1, player = 1, mask = UP }, { tick = 30, player = 1, mask = 0 },
+    { tick = 50, player = 1, mask = LEFT + AB }, { tick = 51, player = 1, mask = LEFT } } },
+  { name = "jump_ball_apex", w = 768, h = 720, players = 1, ticks = 62, events = {
+    { tick = 1, player = 1, mask = UP }, { tick = 30, player = 1, mask = 0 },
+    { tick = 50, player = 1, mask = UP + AB }, { tick = 51, player = 1, mask = UP } } },
+  -- 2-player possession transfer: P1 passes to idle P2, who receives it
+  { name = "transfer_p2", w = 768, h = 720, players = 2, ticks = 92, events = {
+    { tick = 1, player = 1, mask = UP }, { tick = 30, player = 1, mask = DOWN },
+    { tick = 70, player = 1, mask = RIGHT },
+    { tick = 80, player = 1, mask = RIGHT + A }, { tick = 81, player = 1, mask = RIGHT } } },
+  -- minimal slide-tackle steal: P1 steals the ball back from P2 (slide pose)
+  { name = "tackle_slide", w = 768, h = 720, players = 2, ticks = 146, events = {
+    { tick = 1, player = 1, mask = UP }, { tick = 30, player = 1, mask = DOWN },
+    { tick = 70, player = 1, mask = RIGHT },
+    { tick = 80, player = 1, mask = RIGHT + A }, { tick = 81, player = 1, mask = RIGHT },
+    { tick = 125, player = 1, mask = 0 },
+    { tick = 140, player = 1, mask = A }, { tick = 141, player = 1, mask = 0 } } },
 }
