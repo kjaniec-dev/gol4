@@ -1,0 +1,7 @@
+GOL4 G5 native acceptance session (agent-scripted play, native LOVE 11.5 Linux runtime)
+Input path: real keyboard -> scene latch -> mapping -> sim -> render -> HUD (accelerated 1 tick/loop).
+seed=20261214 final_tick=18221 half=2 score=4-11 result=LOSE
+human_goals=4 ai_goals=11 control_switches=84 shots_taken=119 pauses=2 max_down_timer=60
+phase=FULLTIME pk_hook=false
+LIMITATION: agent-scripted input on native Linux runtime; no physical controller / human.
+Owner native hardware acceptance (incl. Apple Silicon) remains outstanding.
