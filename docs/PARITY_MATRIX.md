@@ -41,7 +41,7 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 | P-03 | Coordinate system / axes / depth model | S1 gallery (stills) | DOCUMENTED | Medium | G2 | Provisional (G2: world↔screen projection + perspective lean screenshot-measured; origin/axes unmeasured) |
 | P-04 | Camera scroll logic & clamping | S14,S1 gallery | UNKNOWN | Low | G2 | Provisional (G2: dead-zone follow + clamp implemented & replay-tested; logic/speed Blocked on measurement) |
 | P-05 | Native render target 256×240 | hardware,S1 gallery | DOCUMENTED | Medium | G1,G2 | Provisional (256×240 integer-scaled canvas; screenshot-measured full frame; confirm by emulator) |
-| P-06 | Boundaries / throw-in / corner geometry | S7,S1 gallery | UNKNOWN | Low | G2,G5 | Provisional (G2: playable goal-line box + clamping; throw-in/corner geometry G5, Blocked) |
+| P-06 | Boundaries / throw-in / corner geometry | S7,S1 gallery | UNKNOWN | Low | G2,G5 | Provisional (G2: playable goal-line box + clamping; G4 F-03: deterministic first-crossing boundary-event contract for G5; throw-in/corner geometry G5, Blocked) |
 
 ## 3. Movement
 
@@ -64,30 +64,30 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 
 | ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
 |---|---|---|---|---|---|---|
-| C-01 | With-ball ground: A pass / B shoot / lifts / jumps | S1,S4,S9,S10 | DOCUMENTED | High | G4,G5 | Not started |
+| C-01 | With-ball ground: A pass / B shoot / lifts / jumps | S1,S4,S9,S10 | DOCUMENTED | High | G4,G5 | Provisional (G4: pass/shot/float/heel-lift/jump-with-ball + A+B precedence; constants ESTIMATED) |
 | C-02 | Aerial: pass/shoot/header/flip | S4,S9 | DOCUMENTED | High | G9 | Not started |
-| C-03 | Free-ball actions + diving header | S4,S9,S10 | DOCUMENTED | High | G4,G9 | Not started |
+| C-03 | Free-ball actions + diving header | S4,S9,S10 | DOCUMENTED | High | G4,G9 | Provisional (G4: free-ball first-touch pass/shoot; diving header G9) |
 | C-04 | Teammate commands (A pass / B shoot / hold tackle) | S4,S9,S10,S11 | DOCUMENTED | High | G6 | Not started |
-| C-05 | Opponent near: slide/shoulder/dropkick | S4,S9 | DOCUMENTED | High | G8 | Not started |
+| C-05 | Opponent near: slide/shoulder/dropkick | S4,S9 | DOCUMENTED | High | G8 | Provisional (G4: minimal slide-tackle steal; shoulder/dropkick G8) |
 | C-06 | Opponent far: cut/block commands | S9,S10 | DOCUMENTED | Medium | G6 | Not started |
 | C-07 | Ball-in-flight tornado/flip/dive | S4,S11 | DOCUMENTED | Medium | G9 | Not started |
 | C-08 | On-ball / on-teammate action sets | S4,S9,S10 | DOCUMENTED | Medium | G9 | Not started |
 | C-09 | Keeper control set | S4,S9,S10 | DOCUMENTED | High | G7 | Not started |
-| C-10 | Input windows / reach / context thresholds (numbers) | — | UNKNOWN | Low | G3,G4,G8 | Blocked (measure) |
+| C-10 | Input windows / reach / context thresholds (numbers) | — | UNKNOWN | Low | G3,G4,G8 | Blocked (measure; G4 AB_WINDOW/reach/radius implemented as tagged ESTIMATED provisionals) |
 
 ## 5. Ball
 
 | ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
 |---|---|---|---|---|---|---|
-| B-01 | Ground/aerial ball states, float/lift | S4,S9 | DOCUMENTED | High | G4 | Not started |
-| B-02 | Only keeper catches by touch | S4 | DOCUMENTED | High | G4,G7 | Not started |
-| B-03 | Pass/shoot speeds scale with stats | S4 | DOCUMENTED | Medium | G4,G13 | Not started |
-| B-04 | Wet ball (blue) slows; mass grows in water | S4,S8 | DOCUMENTED | Medium | G4,G11,G12 | Not started |
-| B-05 | Electrified ball shocks airborne players | S4,S8 | DOCUMENTED | Medium | G4,G12 | Not started |
-| B-06 | Sand buries ball; always slow | S1,S4 | DOCUMENTED | High | G4,G11 | Not started |
+| B-01 | Ground/aerial ball states, float/lift | S4,S9 | DOCUMENTED | High | G4 | Provisional (G4: fixed-point X/Y/Z, gravity/bounce/friction/drag, roll->rest, float/heel-lift; constants ESTIMATED) |
+| B-02 | Only keeper catches by touch | S4 | DOCUMENTED | High | G4,G7 | Provisional (G4: field players control with feet, height-aware grounded pickup; keeper catch G7) |
+| B-03 | Pass/shoot speeds scale with stats | S4 | DOCUMENTED | Medium | G4,G13 | Provisional (G4: basic pass/shot impulses; stat-based power G13) |
+| B-04 | Wet ball (blue) slows; mass grows in water | S4,S8 | DOCUMENTED | Medium | G4,G11,G12 | Provisional (G4: canonical wet hook + presentation blue tint; slow/mass mechanics G11/G12) |
+| B-05 | Electrified ball shocks airborne players | S4,S8 | DOCUMENTED | Medium | G4,G12 | Provisional (G4: canonical electrified hook; shock mechanics G12) |
+| B-06 | Sand buries ball; always slow | S1,S4 | DOCUMENTED | High | G4,G11 | Provisional (G4: canonical buried hook; sand mechanics G11) |
 | B-07 | Puddle slip / mud swallow | S1,S8 | DOCUMENTED | Medium | G11,G12 | Not started |
-| B-08 | Physics constants (gravity/bounce/friction/drag) | — | UNKNOWN | Low | G4 | Blocked (measure) |
-| B-09 | Possession pickup radius / dribble cadence | — | UNKNOWN | Low | G4 | Blocked (measure) |
+| B-08 | Physics constants (gravity/bounce/friction/drag) | — | UNKNOWN | Low | G4 | Blocked (measure; implemented as tagged ESTIMATED provisionals, not parity) |
+| B-09 | Possession pickup radius / dribble cadence | — | UNKNOWN | Low | G4 | Blocked (measure; implemented as tagged ESTIMATED provisionals, not parity) |
 
 ## 6. Goalkeeper & rules
 
@@ -105,7 +105,7 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 
 | ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
 |---|---|---|---|---|---|---|
-| CB-01 | Slide tackle steals ball | S4,S9 | DOCUMENTED | High | G8 (min G5) | Not started |
+| CB-01 | Slide tackle steals ball | S4,S9 | DOCUMENTED | High | G8 (min G4) | Provisional (G4: minimal direct-transfer steal, grounded carrier + foot-height ball only (F-02), no knockdown; full combat G8) |
 | CB-02 | Shoulder/elbow tackle; strength decides | S4,S2 | DOCUMENTED | High | G8 | Not started |
 | CB-03 | Drop kick (Jump+A) | S4 | DOCUMENTED | Medium | G8 | Not started |
 | CB-04 | Knockdown/stun + recovery (few seconds) | S7,S4 | DOCUMENTED | Medium | G8 | Not started |
@@ -224,7 +224,7 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 | AR-02 | Sprite reuse from Downtown Nekketsu | S7 | DOCUMENTED | Low | G19 | Not started (clean-room: do not copy) |
 | AR-03 | Weather/surface visual effects | S1,S8 | DOCUMENTED | Medium | G11,G12,G19 | Not started |
 | AR-04 | Selectable BGM; composers Sawa/Urabe | S1,S6 | DOCUMENTED | Medium | G19 | Not started (original audio only) |
-| AR-05 | Sprite px sizes / palettes / frame counts / durations | S1 gallery (stills) | ESTIMATED | Low | G19 | Provisional (G3: 16×24 directional set, 5 views x idle/walk2/run2/jump/land; reference stills ≈19×29-30; frame counts/cadence ESTIMATED, Blocked on measurement) |
+| AR-05 | Sprite px sizes / palettes / frame counts / durations | S1 gallery (stills) | ESTIMATED | Low | G19 | Provisional (G3: 16×24 directional set, 5 views x idle/walk2/run2/jump/land; G4: original 8×8 ball x4 roll frames + kick/shoot/slide action poses; reference stills ≈19×29-30; frame counts/cadence ESTIMATED, Blocked on measurement) |
 | AR-06 | SFX/BGM track list & tempos | — | UNKNOWN | Low | G19 | Blocked (measure) |
 
 ---
@@ -325,3 +325,72 @@ VERIFIED** (no emulator run). Existing visual evidence scenarios are byte-identi
 (no runtime change to them); `docs/evidence/g3/` unchanged. Goldens: g1-smoke `f72a8c4b`,
 g1-four-player `151e61ba`, g2-scroll `5f0b7d35` (camera trace unchanged), g3-movement `8a7dc1d2`,
 g3-jump `0ad149c4`.
+
+**G4 note (2026-12-14):** ball physics & dribbling implemented with **provisional (ESTIMATED)**
+constants (`src/data/ball.lua`, `src/sim/ball.lua`). B-01/02/03/04/05/06, C-01/03/05, CB-01 and
+AR-05 move to `Provisional`; B-08/09 and C-10 (numeric constants) stay `Blocked (measure)`. The ball
+*model* (ground/aerial states, gravity/bounce/friction/drag, float/heel-lift, height-aware grounded
+pickup with deterministic nearest/lowest-id tie-break, kicker lock, control-radius loss, dribble
+touches per gait, jump-with-ball carry, minimal slide-tackle steal, A+B context precedence, wet/
+electrified/sand hooks, out-of-play hook) is **DOCUMENTED** (S1/S2/S4/S9/S10); every physics/impulse/
+radius/cadence/window constant and the ball sprite size/cadence are **ESTIMATED**, pending measurement
+queue #3. Accessible primary sources (S1/S2) were re-fetched and re-confirm the context map, the
+toward-goal+A+B lift, and the sprint-jump-with-ball sequence; S9/S10/S11/S19 remain behind a
+network-approval gate (G0 transcriptions stand). **No emulator run; no parity claimed; nothing
+VERIFIED.** Canonical serialization grew **v4→v5** (ball block + per-player action-intent fields);
+all G1–G3 golden hashes regenerated for the serialization change ONLY — verified byte-identical
+player+camera state when the v5 additions are stripped (the ball starts at rest clear of every
+G1–G3 replay path; no G1–G3 replay acquires or kicks it). The g2-scroll camera trace is unchanged.
+New `g4-ball-physics` / `g4-dribbling` / `g4-possession-transfer` replays added; all hashes
+independently re-verified with exact-integer Python. G3 movement is unchanged when the player has no
+ball. Evidence: `docs/evidence/g4/` (ball rolling contact sheet, action poses, dribble/pass/shot/
+flight/bounce/float/heel-lift/jump-with-ball/transfer/tackle screenshots, gameplay GIF).
+
+**G4 review remediation (2026-12-14, PR #5):** independent review returned CHANGES REQUESTED; the
+core ball architecture, canonical state, basic possession, original ball art and G4 scope were
+accepted. The following narrow corrections were made within G4 scope (no asset redesign, no G5 work):
+- **F-01 (P1)** diagonal dribbling control: `DRIBBLE_REACH` is now a EUCLIDEAN lead — diagonal touch
+  targets scale each axis by `DIAG_LEAD = 181/256 ≈ 1/√2` (PROVISIONAL/ESTIMATED, queue #3). The
+  per-axis reach previously placed the diagonal target 14.14 px ahead, outside the 14 px Euclidean
+  `CONTROL_RADIUS`, so ordinary straight diagonal dash/hustle dribbling inherently lost possession
+  (reproduced in the actual sim: loss at tick 17–18 without turns or opponents). New regression matrix
+  asserts **per-tick possession retention and owner-ball distance** for all 8 directions ×
+  walk/dash/hustle through the real simulation; sharp-turn control loss at speed is preserved; the
+  approved G3 movement model (incl. provisional `movement.DIAG = 1`) is unchanged.
+- **F-02 (P2)** action eligibility consistency: the minimal slide-tackle steal now requires a
+  **grounded carrier** and a ball at foot-control height (z ≤ `PICKUP_MAX_Z`) — a grounded slide
+  cannot steal an airborne carrier's carried ball. All A/B/A+B ball actions (pass, shot, first touch,
+  float, heel lift, jump-with-ball, steal) share one eligibility contract: grounded + landing
+  recovery complete + action recovery complete. Ordinary grounded tackle behavior preserved; no
+  aerial combat or advanced tackling (G8/G9). Focused regressions added.
+- **F-03 (P2)** reliable out-of-play contract for G5: the FIRST free-ball boundary crossing is
+  recorded deterministically with side, clamped crossing position, elevation, tick and last-touch
+  player identity (`out_x/out_y/out_z/out_player`, `last_touch`); a pending event is never
+  overwritten or silently lost before consumption; `ball.consume_out()` defines explicit
+  consumption/reset semantics; simultaneous corner crossings resolve to the goal-line side
+  (PROVISIONAL rule, G5 may refine via last-touch). Possessed-ball clamping records no event
+  (carrier-dribble-out is a G5 rules decision, original UNKNOWN). All event fields are canonical:
+  serialization **v5→v6**. No scoring/throw-ins/corners/match rules implemented (G5).
+- **CI** macOS dependency removed from the critical path: the headless matrix is split into
+  per-platform jobs; macOS tries the standard GitHub-hosted `macos-15-intel` runner (the arm64
+  `macos-latest` queue repeatedly never acquired a runner — confirmed infrastructure issue, zero
+  executed steps). The Linux LÖVE smoke depends only on the Linux headless result; the Linux/Windows
+  hash comparison runs independently of macOS availability; the full cross-platform comparison is
+  separately reported and explicitly requires every expected hash artifact — missing/cancelled/
+  skipped evidence is never reported as success, and macOS unavailability is reported as an
+  infrastructure blocker (owner runs exact-HEAD native Apple Silicon acceptance; any CI exception
+  needs explicit owner approval). A new representative `g4-smoke` runtime replay (ball actions +
+  possession, incl. diagonal dribble and a boundary out event) is gated headless ↔ LÖVE alongside
+  the G1 smoke; the stale `g2-screenshots` artifact is renamed `g4-screenshots`. GitHub-hosted
+  runners only.
+All corrections remain DOCUMENTED-character / ESTIMATED-quantities; **no parity claimed, nothing
+VERIFIED** (no emulator run). Canonical v6 goldens regenerated for the serialization change ONLY:
+all eight committed replays verified behaviorally byte-identical (stripping the v6 additions
+reproduces each G4 v5 hash exactly; independently re-verified with exact-integer Python). The F-01
+fix changes the `g4-dribbling` mid-trace (ticks 162–211, diagonal lane shift now controlled) but its
+final rest state converges, so its v5 hash was already unchanged; the F-02 gates never fire in any
+committed replay. Goldens: g1-smoke `5e9c26ab`, g1-four-player `1ac6df94`, g2-scroll `ab13b8e5`
+(camera trace unchanged), g3-movement `4acd9fe8`, g3-jump `8e8a4095`, g4-ball-physics `c01f52d5`,
+g4-dribbling `b107736f`, g4-possession-transfer `28b07ba2`, g4-smoke `55a1f446`. 393 headless tests.
+Existing visual evidence byte-identical after regeneration; new `dribble_diagonal.png` evidences the
+F-01 fix. Evidence: `docs/evidence/g4/`.

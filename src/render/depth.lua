@@ -38,6 +38,15 @@ function depth.build(world)
       kind = "player", id = p.id, layer = depth.layer_of_player(p), y = p.y, order = p.id,
     }
   end
+  -- G4: the ball sorts by its GROUND y (elevation never changes depth order),
+  -- in the same layers as players (goal-mouth occlusion applies). On an exact
+  -- y tie the ball draws after (in front of) players: order 5 > any player id.
+  if world.ball then
+    local b = world.ball
+    list[#list + 1] = {
+      kind = "ball", layer = depth.layer_of_player(b), y = b.y, order = 5,
+    }
+  end
   table.sort(list, function(a, b)
     if a.layer ~= b.layer then return a.layer < b.layer end
     if a.y ~= b.y then return a.y < b.y end

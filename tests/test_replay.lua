@@ -17,10 +17,14 @@ end
 
 local scenarios = {
   require("src.smoke"),
+  require("src.smoke_g4"),
   require("tests.replays.four_player"),
   require("tests.replays.scroll"),
   require("tests.replays.movement"),
   require("tests.replays.jump"),
+  require("tests.replays.ball_physics"),
+  require("tests.replays.dribbling"),
+  require("tests.replays.possession_transfer"),
 }
 
 local cases = {}

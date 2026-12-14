@@ -29,13 +29,17 @@ check: lint test
 run:
 	$(LOVE) .
 
-## Headless capture of the canonical smoke scenario (CI hash source)
+## Headless capture of the canonical smoke scenarios (CI hash sources):
+## G1 foundation smoke + G4 runtime smoke (ball actions + possession).
 smoke:
 	@mkdir -p build
 	$(LUA) tools/replay.lua --scenario src/smoke.lua \
 		--out build/gol4_smoke.jsonl --hash build/hash_headless.txt
+	$(LUA) tools/replay.lua --scenario src/smoke_g4.lua \
+		--out build/gol4_smoke_g4.jsonl --hash build/hash_headless_g4.txt
 
-## Render G2 screenshot evidence (requires LÖVE 11.5 + an X server / xvfb)
+## Render screenshot evidence (requires LÖVE 11.5 + an X server / xvfb):
+## G2 framing + G3 movement + G4 ball scenarios (tools/shots.lua).
 shots:
 	@mkdir -p build/shots
 	GOL4_SHOTS_OUT=$(CURDIR)/build/shots $(LOVE) . --shots

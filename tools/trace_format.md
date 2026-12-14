@@ -46,6 +46,8 @@ GOL4 record (one per sim tick, 1-based):
   Bits: up=1, down=2, left=4, right=8, a=16, b=32, start=64, select=128.
 - `state`: flat map. Positions are **Q8.8 fixed point** (256 units = 1 px).
   `p<i>_x`, `p<i>_y`, `p<i>_mask`, plus `tick`, `paused` (0/1), `rng` (state).
+  G3 adds `p<i>_z/vx/vy/vz/state/face/gait`; G2 adds `cam_x/cam_y`; G4 adds
+  `ball_x/y/z/vx/vy/vz/owner/state` (measurement queue #3).
 
 Reference record (one per emulator frame, 0-based):
 

@@ -77,6 +77,19 @@ emulator was run and no ROM is present, so **no G3 numeric constant is measured*
 tuning is reference-informed ESTIMATED provisionals (measurement queue #2). Reference stills (S21)
 were studied offline for sprite pose character only and are never committed.
 
+**G4 research access note (2026-12-14):** for G4 the accessible primary sources were re-fetched
+directly: kunio.pl manual (S1) returned OK and re-confirms the with-ball context map (A pass /
+B shoot / toward-goal+A+B = lift over the head / diagonal D-pad = feint), the free-ball A slide /
+B elbow, and the aerial pass/shoot/header/overhead; kunio.pl guide (S2) returned OK and re-confirms
+the Super Shot standing sequence (float → jump to apex → kick) and the **sprint-jump-WITH-ball**
+variant, plus team steal/dribble tendencies (Senegal slide, England dribble, Korea lifted-ball shots,
+Cameroon body-stop). S9/S10/S11/S19 still return the sandbox **network-approval gate** (HTTP 403
+"Approval required for <host>") and could not be re-fetched; their G0 Exa-cache transcriptions stand
+(heel-lift f/b+A+B, u/d+A+B jump-with-ball, slide-tackle steal). No emulator was run and no ROM is
+present, so **no G4 numeric constant is measured**; all ball tuning is reference-informed ESTIMATED
+provisionals (measurement queue #3). Reference stills (S21) were studied offline for ball/pose
+character only and are never committed.
+
 ## Conflicting sources (must be resolved by measurement)
 
 1. **Selectable formations.** S1/S2/S16 and community sources give **2-1-2, 1-2-2, 2-2-1**.

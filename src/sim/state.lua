@@ -37,7 +37,7 @@ end
 function state.serialize(world)
   local movement = require("src.data.movement")
   local lines = {
-    "gol4-state-v4",
+    "gol4-state-v6",
     string.format("tick=%d", world.tick),
     string.format("paused=%d", world.paused and 1 or 0),
     string.format("rng=%d", world.rng.s),
@@ -65,7 +65,41 @@ function state.serialize(world)
     -- F-01: run_rank drives speed and is settable via sim.new(opts.ranks); it is
     -- future-affecting state and must be hashed (stable integer code A-D -> 1-4).
     lines[#lines + 1] = string.format("p%d.rank=%d", p.id, movement.RANK_CODE[p.run_rank])
+    -- G4: action intent + pose timers are future-affecting (pending single
+    -- A/B presses fire after AB_WINDOW; action_timer gates re-kick) -> canonical.
+    lines[#lines + 1] = string.format("p%d.pend_a=%d", p.id, p.pend_a)
+    lines[#lines + 1] = string.format("p%d.pend_b=%d", p.id, p.pend_b)
+    lines[#lines + 1] = string.format("p%d.action=%d", p.id, p.action)
+    lines[#lines + 1] = string.format("p%d.act_timer=%d", p.id, p.action_timer)
   end
+  -- G4: every future-affecting ball field is canonical. Render-only previous
+  -- positions (px,py,pz) are derived and intentionally excluded. The wet /
+  -- electrified / buried flags are G11/G12 hooks (no G4 mechanics) but are
+  -- hashed so future systems cannot silently diverge replays.
+  local b = world.ball
+  lines[#lines + 1] = string.format("ball.x=%d", b.x)
+  lines[#lines + 1] = string.format("ball.y=%d", b.y)
+  lines[#lines + 1] = string.format("ball.z=%d", b.z)
+  lines[#lines + 1] = string.format("ball.vx=%d", b.vx)
+  lines[#lines + 1] = string.format("ball.vy=%d", b.vy)
+  lines[#lines + 1] = string.format("ball.vz=%d", b.vz)
+  lines[#lines + 1] = string.format("ball.owner=%d", b.owner)
+  lines[#lines + 1] = string.format("ball.state=%d", b.state)
+  lines[#lines + 1] = string.format("ball.touch=%d", b.touch_timer)
+  lines[#lines + 1] = string.format("ball.lock_player=%d", b.lock_player)
+  lines[#lines + 1] = string.format("ball.lock_tick=%d", b.lock_tick)
+  lines[#lines + 1] = string.format("ball.wet=%d", b.wet)
+  lines[#lines + 1] = string.format("ball.electrified=%d", b.electrified)
+  lines[#lines + 1] = string.format("ball.buried=%d", b.buried)
+  lines[#lines + 1] = string.format("ball.out_side=%d", b.out_side)
+  lines[#lines + 1] = string.format("ball.out_tick=%d", b.out_tick)
+  -- F-03: the full boundary-event record + last-touch identity are
+  -- future-affecting (G5 set pieces consume them) -> canonical.
+  lines[#lines + 1] = string.format("ball.out_x=%d", b.out_x)
+  lines[#lines + 1] = string.format("ball.out_y=%d", b.out_y)
+  lines[#lines + 1] = string.format("ball.out_z=%d", b.out_z)
+  lines[#lines + 1] = string.format("ball.out_player=%d", b.out_player)
+  lines[#lines + 1] = string.format("ball.last_touch=%d", b.last_touch)
   -- G2: the scrolling camera is sim state (deterministic scrolling replays).
   lines[#lines + 1] = string.format("cam.x=%d", world.cam.x)
   lines[#lines + 1] = string.format("cam.y=%d", world.cam.y)

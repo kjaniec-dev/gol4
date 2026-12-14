@@ -46,10 +46,61 @@
 --   g2-scroll:      c197a026 (G3) -> 5f0b7d35 (G3 remediation)
 --   g3-movement:    3466405b (G3) -> 8a7dc1d2 (G3 remediation)
 --   g3-jump:        a5ee77c8 (G3) -> 0ad149c4 (G3 remediation)
+--
+-- G4 (2026-12-14): hashes regenerated because the canonical serialization grew to
+-- v5: the ball block (position/velocity/owner/state/touch/lock/wet/electrified/buried/
+-- out-hook) and per-player action-intent fields (pend_a/pend_b/action/action_timer)
+-- are now hashed. This is a serialization change, NOT a behavior change to G1-G3:
+-- the ball starts at rest 24 px above pitch centre, clear of every G1-G3 replay
+-- path, and no G1-G3 replay presses A/B near the ball or acquires it. Verified:
+-- stripping the v5 additions from each G1-G3 replay's final state reproduces its
+-- G3-remediation v4 hash EXACTLY (player + camera state byte-identical). The
+-- g2-scroll camera offset trace is also UNCHANGED (asserted in test_camera.lua).
+--   g1-smoke:       f72a8c4b (G3 remediation) -> 48f3f38a (G4, v5 serialization only)
+--   g1-four-player: 151e61ba (G3 remediation) -> bbdf56fd (G4, v5 serialization only)
+--   g2-scroll:      5f0b7d35 (G3 remediation) -> cee6074e (G4, v5 serialization only)
+--   g3-movement:    8a7dc1d2 (G3 remediation) -> dcdde39b (G4, v5 serialization only)
+--   g3-jump:        0ad149c4 (G3 remediation) -> 63059302 (G4, v5 serialization only)
+-- New G4 golden replays (ball physics / dribbling / possession transfer):
+--   g4-ball-physics:        2d142677 (shot flight+bounces+roll+out hook, float, heel lift)
+--   g4-dribbling:           498297f3 (walk/dash/hustle dribble, lane shift, turn, rest)
+--   g4-possession-transfer: b2946d7c (pass reception, slide-tackle steal, shot)
+-- All hashes independently re-verified with exact-integer Python (FNV-1a-add).
+--
+-- G4 review remediation (2026-12-14): hashes regenerated because the canonical
+-- serialization grew to v6 (review F-03): the boundary-event record
+-- (out_x/out_y/out_z/out_player) and last_touch are future-affecting (G5 set
+-- pieces consume them) and are now hashed. This is a serialization change, NOT
+-- a behavior change to any committed replay: stripping the v6 additions from
+-- each replay's final state reproduces its G4 v5 hash EXACTLY (verified for all
+-- eight scenarios; player + camera state byte-identical). The F-01 diagonal
+-- lead fix changes the g4-dribbling MID-trace (ticks 162-211: the diagonal lane
+-- shift is now controlled inside the Euclidean control radius) but the final
+-- rest state converges, so its v5 hash was already unchanged. The F-02
+-- eligibility gates (airborne steal, landing/kick recovery) never fire in any
+-- committed replay. The g2-scroll camera offset trace is UNCHANGED.
+--   g1-smoke:               48f3f38a (G4) -> 5e9c26ab (v6 serialization only)
+--   g1-four-player:         bbdf56fd (G4) -> 1ac6df94 (v6 serialization only)
+--   g2-scroll:              cee6074e (G4) -> ab13b8e5 (v6 serialization only)
+--   g3-movement:            dcdde39b (G4) -> 4acd9fe8 (v6 serialization only)
+--   g3-jump:                63059302 (G4) -> 8e8a4095 (v6 serialization only)
+--   g4-ball-physics:        2d142677 (G4) -> c01f52d5 (v6 serialization only)
+--   g4-dribbling:           498297f3 (G4) -> b107736f (v6 serialization only)
+--   g4-possession-transfer: b2946d7c (G4) -> 28b07ba2 (v6 serialization only)
+-- New G4 runtime smoke replay (headless CI hash source + LÖVE runtime smoke):
+--   g4-smoke:               55a1f446 (pickup, walk/dash/hustle + diagonal
+--                           dribble, pass reception, slide steal,
+--                           jump-with-ball, float, shot + boundary out event,
+--                           re-acquire)
+-- All hashes independently re-verified with exact-integer Python (FNV-1a-add).
 return {
-  ["g1-smoke"] = "f72a8c4b",
-  ["g1-four-player"] = "151e61ba",
-  ["g2-scroll"] = "5f0b7d35",
-  ["g3-movement"] = "8a7dc1d2",
-  ["g3-jump"] = "0ad149c4",
+  ["g1-smoke"] = "5e9c26ab",
+  ["g1-four-player"] = "1ac6df94",
+  ["g2-scroll"] = "ab13b8e5",
+  ["g3-movement"] = "4acd9fe8",
+  ["g3-jump"] = "8e8a4095",
+  ["g4-ball-physics"] = "c01f52d5",
+  ["g4-dribbling"] = "b107736f",
+  ["g4-possession-transfer"] = "28b07ba2",
+  ["g4-smoke"] = "55a1f446",
 }

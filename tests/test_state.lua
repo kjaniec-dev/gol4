@@ -23,19 +23,27 @@ return {
   { name = "state: canonical serialization of a known world", fn = function()
     local w = sim.new({ seed = 0, players = 1 })
     sim.step(w, { 0 })
-    -- G3 remediation: format v4 adds run_rank (F-01) and last_dir_tick (F-03).
-    local expected = "gol4-state-v4\n"
+    -- G4: format v5 adds the ball block and per-player action-intent fields.
+    -- G4 review F-03: v6 adds the boundary-event record + last-touch identity.
+    local expected = "gol4-state-v6\n"
       .. "tick=1\npaused=0\nrng=0\nplayers=1\n"
       .. "p1.x=65536\np1.y=28672\np1.z=0\np1.vx=0\np1.vy=0\np1.vz=0\n"
       .. "p1.face=2\np1.gait=0\np1.state=0\np1.tap_dir=-1\np1.tap_tick=-1000\np1.last_dir=-1000\n"
       .. "p1.land=0\np1.mask=0\np1.rank=2\n"
+      .. "p1.pend_a=-1000\np1.pend_b=-1000\np1.action=0\np1.act_timer=0\n"
+      .. "ball.x=65536\nball.y=22528\nball.z=0\nball.vx=0\nball.vy=0\nball.vz=0\n"
+      .. "ball.owner=0\nball.state=0\nball.touch=0\nball.lock_player=0\nball.lock_tick=-1000\n"
+      .. "ball.wet=0\nball.electrified=0\nball.buried=0\nball.out_side=0\nball.out_tick=-1000\n"
+      .. "ball.out_x=0\nball.out_y=0\nball.out_z=0\nball.out_player=0\nball.last_touch=0\n"
       .. "cam.x=65536\ncam.y=4608\n"
     T.eq(state.serialize(w), expected)
   end },
   { name = "state: canonical hash golden for known world", fn = function()
     local w = sim.new({ seed = 0, players = 1 })
     sim.step(w, { 0 })
-    T.eq(state.hash(w), "cd2a899a")
+    -- v6 (G4 review F-03): boundary-event record + last_touch added.
+    -- Independently re-verified with exact-integer Python (FNV-1a-add).
+    T.eq(state.hash(w), "ceb1256f")
   end },
   { name = "state: serialization is integer-only and order-stable", fn = function()
     local w = sim.new({ seed = 7, players = 4 })
@@ -44,7 +52,7 @@ return {
     local s2 = state.serialize(w)
     T.eq(s1, s2)
     for line in s1:gmatch("[^\n]+") do
-      if line ~= "gol4-state-v4" then
+      if line ~= "gol4-state-v6" then
         T.ok(line:match("=%-?%d+$"), "non-integer value in line: " .. line)
       end
     end
@@ -96,5 +104,32 @@ return {
     T.throws(function() sim.new({ players = 1, ranks = { "Z" } }) end)
     T.throws(function() sim.new({ players = 1, ranks = { 1 } }) end)
     T.throws(function() sim.new({ players = 2, ranks = { "A", "E" } }) end)
+  end },
+  -- G4: every future-affecting ball field must be canonical (changing it changes
+  -- the hash). Render-only previous positions (px,py,pz) are intentionally excluded.
+  { name = "state: every future-affecting ball field is hashed (G4)", fn = function()
+    local fields = { "x", "y", "z", "vx", "vy", "vz", "owner", "state",
+      "touch_timer", "lock_player", "lock_tick", "wet", "electrified", "buried",
+      "out_side", "out_tick", "out_x", "out_y", "out_z", "out_player", "last_touch" }
+    for _, f in ipairs(fields) do
+      local w = sim.new({ seed = 1, players = 1 })
+      local h0 = state.hash(w)
+      w.ball[f] = w.ball[f] + 1
+      T.neq(state.hash(w), h0, "ball." .. f .. " must be canonical")
+    end
+  end },
+  { name = "state: render-only ball previous positions are NOT hashed (G4)", fn = function()
+    local w = sim.new({ seed = 1, players = 1 })
+    local h0 = state.hash(w)
+    w.ball.px, w.ball.py, w.ball.pz = w.ball.px + 999, w.ball.py + 999, 999
+    T.eq(state.hash(w), h0, "px/py/pz are derived render state, excluded")
+  end },
+  { name = "state: player action-intent fields are hashed (G4)", fn = function()
+    for _, f in ipairs({ "pend_a", "pend_b", "action", "action_timer" }) do
+      local w = sim.new({ seed = 1, players = 1 })
+      local h0 = state.hash(w)
+      w.players[1][f] = w.players[1][f] + 1
+      T.neq(state.hash(w), h0, "p1." .. f .. " must be canonical")
+    end
   end },
 }
