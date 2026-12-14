@@ -148,6 +148,63 @@ surface×weather speed ordering table:
 jump height/gravity/air time, double-tap detection window, lane-shift speed, crawl speed.
 → G3 measurement.
 
+**G3 research re-check (2026-12-13):** the accessible primary sources were re-fetched for G3.
+The kunio.pl manual (S1) controls table re-confirms the ground control chain: D-pad = walk;
+"double press of a direction" = run; "continuous pressing of directions" = sprint; A+B = jump;
+"double press of A+B" = double jump. The kunio.pl guide (S2) re-confirms the run-rank
+surface×weather speed ordering (dry grass/dirt: run `A > B = C = D`, walk `A < B < C < D`).
+The Japanese manual transcription (S9), atwiki control tables (S10), ffsky guide (S11) and the
+DataCrystal RAM map (S19) are now behind a network-approval gate in this environment and could
+not be re-fetched; their G0-transcribed findings stand. **No emulator was run and no ROM is
+present, so no numeric movement constant is measured.** Reference stills (S21 gallery) were
+studied offline for pose character only (never committed): super-deformed ≈19×29-30 px sprites
+(large expressive head ≈⅓ height, compact body), profile head for side facing, back-of-head for
+up, forward-leaning run with extended stride, tucked jump, crouch landing; an airborne object's
+ground shadow stays on the pitch while the sprite is drawn elevated.
+
+**G3 provisional model (ESTIMATED, implemented in `src/data/movement.lua`):**
+- **8-direction walk** with explicit facing (octant) and movement states
+  (`idle/walk/dash/hustle/jump/land`). Opposing directions cancel per axis; simultaneous
+  perpendicular inputs give diagonals. Diagonal factor `DIAG=1.0` = classic Technos model
+  (full per-axis speed on diagonals, resultant √2× cardinal); normalization is UNKNOWN and
+  this is the provisional retro choice, NOT a modern analog convenience.
+- **Double-tap dash / chained double-tap hustle:** a same-direction press within
+  `TAP_WINDOW=12` ticks of the previous press escalates walk→dash→hustle (cap). Holding a
+  direction from rest is walk. **G3 remediation (F-03), provisional:** a single re-press of the
+  SAME direction maintains the established tier (so a dash held longer than `TAP_WINDOW` can
+  still hustle on the next double-tap — the documented "double-tap again while dashing",
+  S9/S11); a press of a NEW direction resets to walk; sustained idle (> `TAP_WINDOW` with no
+  direction) decays the tier to idle, so a fresh start after a full stop is walk again.
+  Direction changes while held keep the gait (up/down **lane shift**, MV-06). This escalation
+  shape is DOCUMENTED; the maintain/decay thresholds are ESTIMATED (no emulator measurement).
+- **Pause/resume input (F-02), provisional semantics:** paused ticks update input masks (START
+  toggle + pause presentation) but do not run movement. On resume, stale tap memory is cleared
+  (no artificial dash/hustle from paused input) and a held direction is seeded to walk so held
+  movement works; an established pre-pause gait persists while still held. Jump stays
+  edge-triggered from mask history, so A+B held during pause does not re-jump on resume.
+- **Acceleration/deceleration/turning:** velocity vector ramps toward the target by
+  `ACCEL=0.5` px/tick² (friction `0.5` toward rest); turning ramps through zero.
+- **Base speeds (px/tick, before rank multiplier):** walk `0.75`, dash `1.5`, hustle `2.5`.
+- **Run-rank multipliers (dry ordering, S2):** run `A=1.25, B=C=D=1.0`; walk
+  `A=0.8, B=0.9, C=1.0, D=1.1`. Magnitudes ESTIMATED; only the ordering is DOCUMENTED.
+  Wet/sand reordering deferred to G11/G12 (no surface/weather system in G3). **run_rank is
+  canonical state (F-01):** serialized as a stable integer code (A–D → 1–4) and validated at
+  world creation, since it drives speed and is settable via `sim.new(opts.ranks)`.
+- **Jump (A+B):** separate fixed-point Z axis; `JUMP_VZ=3.0` px/tick, `JUMP_GRAVITY=0.25`
+  px/tick². Discrete integration yields a **derived** apex ≈16.5 px and air time ≈22 ticks
+  (NOT measured). Directional/dashing takeoff carries the gait speed; horizontal momentum is
+  preserved in air (no air control). Ground (x,y) is independent of elevation (z); the ground
+  shadow stays on the pitch and the camera follows ground only. Landing enters a crouch
+  (`LAND_TICKS=8`) then recovers; re-jump is blocked during recovery.
+- **Double jump (MV-05):** NOT implemented — S1 lists it but S4 does not, and it may be the
+  jump-on-teammate/ball mechanic (no ball/teammate in G3). Left `Blocked (confirm)`.
+- **Directional sprite set:** five authored views (front/back/side/front-3/4/back-3/4) ×
+  idle/walk(2)/run(2)/jump/land on the G2-approved 16×24 canvas; left/diagonal mirrors via
+  horizontal flip, not rotation. Walk cadence 6 ticks/frame, run 4 (dash) / 3 (hustle).
+  Frame counts/cadence PROVISIONAL (ESTIMATED), pending measurement queue #2/#9.
+
+Every constant is tagged PROVISIONAL pending measurement queue #2. **No parity is claimed.**
+
 ---
 
 ## 4. Context-sensitive two-button controls

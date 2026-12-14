@@ -5,6 +5,7 @@ local sim = require("src.sim.sim")
 local state = require("src.sim.state")
 local input = require("src.sim.input")
 local fx = require("src.sim.fixed")
+local movement = require("src.data.movement")
 
 local function run(seed, players, ticks, events)
   local w = sim.new({ seed = seed, players = players })
@@ -27,24 +28,32 @@ return {
     T.eq(#a.players, 2)
     T.eq(a.paused, false)
   end },
-  { name = "sim: step advances tick and moves with D-pad", fn = function()
+  { name = "sim: step advances tick and moves with D-pad (G3 walk + accel)", fn = function()
     local w = sim.new({ seed = 1, players = 1 })
-    local x0, y0 = w.players[1].x, w.players[1].y
+    local p = w.players[1]
+    local x0, y0 = p.x, p.y
     sim.step(w, { input.mask({ "right" }) })
     T.eq(w.tick, 1)
-    T.eq(w.players[1].x, fx.add(x0, sim.SPEED))
-    T.eq(w.players[1].y, y0)
+    T.ok(p.x > x0, "must move right")
+    T.eq(p.y, y0)
+    T.eq(p.state, movement.STATE.WALK)
+    -- first tick ramps by ACCEL toward the rank-scaled walk target
+    local target = movement.tier_speed(movement.GAIT_WALK, p.run_rank)
+    T.eq(p.vx, movement.approach(0, target, movement.ACCEL))
     sim.step(w, { input.mask({ "up" }) })
-    T.eq(w.players[1].y, fx.sub(y0, sim.SPEED))
+    T.ok(p.y < y0, "must move up")
   end },
   { name = "sim: diagonal moves both axes; held button keeps moving", fn = function()
     local w = sim.new({ seed = 1, players = 1 })
-    local x0, y0 = w.players[1].x, w.players[1].y
+    local p = w.players[1]
+    local x0, y0 = p.x, p.y
     local m = input.mask({ "right", "down" })
-    sim.step(w, { m })
-    sim.step(w, { m })
-    T.eq(w.players[1].x, fx.add(x0, fx.mul(sim.SPEED, fx.from_int(2))))
-    T.eq(w.players[1].y, fx.add(y0, fx.mul(sim.SPEED, fx.from_int(2))))
+    for _ = 1, 10 do sim.step(w, { m }) end
+    T.ok(p.x > x0 and p.y > y0, "diagonal must move both axes")
+    -- classic 8-dir model (DIAG=1): equal per-axis components on the diagonal
+    T.eq(p.vx, p.vy)
+    T.ok(p.vx > 0)
+    T.eq(p.state, movement.STATE.WALK)
   end },
   { name = "sim: no input means no movement", fn = function()
     local w = sim.new({ seed = 1, players = 1 })
@@ -54,11 +63,12 @@ return {
     T.eq(w.players[1].y, y0)
     T.eq(w.tick, 10)
   end },
-  { name = "sim: A/B produce edge events but no gameplay in G1", fn = function()
+  { name = "sim: A+B produce edge events and a vertical jump (no horizontal move)", fn = function()
     local w = sim.new({ seed = 1, players = 1 })
     local x0 = w.players[1].x
     sim.step(w, { input.mask({ "a", "b" }) })
-    T.eq(w.players[1].x, x0)
+    T.eq(w.players[1].x, x0) -- no direction held: straight-up jump
+    T.ok(w.players[1].z > 0, "A+B must leave the ground")
     T.table_eq(w.last_events, {
       { player = 1, button = "a", edge = "pressed" },
       { player = 1, button = "b", edge = "pressed" },
@@ -85,7 +95,7 @@ return {
     T.eq(w.paused, false)
     sim.step(w, { input.mask({ "right" }) })
     T.eq(w.tick, 1)
-    T.eq(w.players[1].x, fx.add(x0, sim.SPEED))
+    T.ok(w.players[1].x > x0, "movement resumes after unpause")
   end },
   { name = "sim: positions clamp to the pitch playable boundary", fn = function()
     local w = sim.new({ seed = 1, players = 1 })

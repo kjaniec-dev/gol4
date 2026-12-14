@@ -35,8 +35,9 @@ function state.hash_hex(s)
 end
 
 function state.serialize(world)
+  local movement = require("src.data.movement")
   local lines = {
-    "gol4-state-v2",
+    "gol4-state-v4",
     string.format("tick=%d", world.tick),
     string.format("paused=%d", world.paused and 1 or 0),
     string.format("rng=%d", world.rng.s),
@@ -45,7 +46,25 @@ function state.serialize(world)
   for _, p in ipairs(world.players) do -- id-ascending, deterministic
     lines[#lines + 1] = string.format("p%d.x=%d", p.id, p.x)
     lines[#lines + 1] = string.format("p%d.y=%d", p.id, p.y)
+    -- G3: movement is canonical sim state (deterministic movement/jump replays).
+    -- Ground position (x,y) is independent of elevation (z). Render-only previous
+    -- positions (px,py,pz) are derived and intentionally excluded.
+    lines[#lines + 1] = string.format("p%d.z=%d", p.id, p.z)
+    lines[#lines + 1] = string.format("p%d.vx=%d", p.id, p.vx)
+    lines[#lines + 1] = string.format("p%d.vy=%d", p.id, p.vy)
+    lines[#lines + 1] = string.format("p%d.vz=%d", p.id, p.vz)
+    lines[#lines + 1] = string.format("p%d.face=%d", p.id, p.face)
+    lines[#lines + 1] = string.format("p%d.gait=%d", p.id, p.gait)
+    lines[#lines + 1] = string.format("p%d.state=%d", p.id, p.state)
+    lines[#lines + 1] = string.format("p%d.tap_dir=%d", p.id, p.tap_dir)
+    lines[#lines + 1] = string.format("p%d.tap_tick=%d", p.id, p.tap_tick)
+    -- F-03: idle-decay reference tick is future-affecting (gait reset) -> canonical.
+    lines[#lines + 1] = string.format("p%d.last_dir=%d", p.id, p.last_dir_tick)
+    lines[#lines + 1] = string.format("p%d.land=%d", p.id, p.land_timer)
     lines[#lines + 1] = string.format("p%d.mask=%d", p.id, p.mask)
+    -- F-01: run_rank drives speed and is settable via sim.new(opts.ranks); it is
+    -- future-affecting state and must be hashed (stable integer code A-D -> 1-4).
+    lines[#lines + 1] = string.format("p%d.rank=%d", p.id, movement.RANK_CODE[p.run_rank])
   end
   -- G2: the scrolling camera is sim state (deterministic scrolling replays).
   lines[#lines + 1] = string.format("cam.x=%d", world.cam.x)

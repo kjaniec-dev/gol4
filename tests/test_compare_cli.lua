@@ -19,14 +19,15 @@ local SC = {
   events = { { tick = 1, player = 1, mask = 8 } }, -- hold right
 }
 
--- Synthetic fixtures: 60 matching records, plus truncated variants whose
--- headers still declare 60 records.
+-- Synthetic fixtures: 60 matching records derived from the G3 walk-right trace
+-- (fixed-point, scale=1), plus truncated variants whose headers still declare 60.
 T.mkdir_p(TMP)
 local gh, gr = trace.capture(SC)
 trace.write_jsonl(TMP .. "/cli_gol4.jsonl", gh, gr)
 local rows = {}
 for f = 0, 59 do
-  rows[#rows + 1] = { frame = f, state = { p1_x = 257 + f, p1_y = 112 } }
+  local st = gr[f + 1].state
+  rows[#rows + 1] = { frame = f, state = { p1_x = st.p1_x, p1_y = st.p1_y } }
 end
 local function ref_header(nframes)
   return imp.build_reference_header({
@@ -60,7 +61,7 @@ end
 
 return {
   { name = "cli: valid comparison still PASSes (control)", fn = function()
-    local out = run_cli(BASE .. " --tolerance 0 --scale 256")
+    local out = run_cli(BASE .. " --tolerance 0 --scale 1")
     T.ok(out:find("COMPARE PASS", 1, true), "control comparison must PASS, got: " .. out)
   end },
   { name = "cli: REGRESSION invalid --tolerance is rejected, never defaulted (F-02b)", fn = function()

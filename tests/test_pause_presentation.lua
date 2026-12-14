@@ -7,10 +7,12 @@ local sim = require("src.sim.sim")
 local input = require("src.sim.input")
 local draw = require("src.render.draw")
 
--- a world mid-scroll: camera and player have distinct px/x (interpolation active)
+-- a world mid-scroll: camera and player have distinct px/x (interpolation active).
+-- G3 walk is slower than the G2 placeholder, so run long enough to leave the
+-- camera dead zone and be genuinely scrolling when paused.
 local function scrolling_world()
   local w = sim.new({ seed = 7, players = 1 })
-  for _ = 1, 60 do sim.step(w, { input.mask({ "right" }) }) end
+  for _ = 1, 120 do sim.step(w, { input.mask({ "right" }) }) end
   return w
 end
 

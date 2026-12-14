@@ -15,6 +15,7 @@ local latch = require("src.input.latch")
 local input = require("src.sim.input")
 local sim = require("src.sim.sim")
 local state = require("src.sim.state")
+local movement = require("src.data.movement")
 
 return {
   { name = "latch: short press survives until consumed", fn = function()
@@ -126,5 +127,26 @@ return {
       sim.step(w2, tl[t])
     end
     T.eq(state.hash(w), state.hash(w2))
+  end },
+  { name = "latch: physical double-tap (press/release/press) activates dash", fn = function()
+    -- Realistic tap timing: each press spans >1 tick so the release is visible.
+    local l = latch.new(1)
+    local w = sim.new({ seed = 1, players = 1 })
+    latch.press(l, 1, "right")
+    sim.step(w, latch.consume(l, { 8 })) -- tick 1: press
+    sim.step(w, latch.consume(l, { 8 })) -- tick 2: held
+    sim.step(w, latch.consume(l, { 0 })) -- tick 3: release
+    latch.press(l, 1, "right")
+    sim.step(w, latch.consume(l, { 8 })) -- tick 4: press within tap window
+    sim.step(w, latch.consume(l, { 8 })) -- tick 5: held
+    T.eq(w.players[1].gait, movement.GAIT_DASH)
+    T.eq(w.players[1].state, movement.STATE.DASH)
+  end },
+  { name = "latch: held direction creates no artificial press edges (no free sprint)", fn = function()
+    local l = latch.new(1)
+    local w = sim.new({ seed = 1, players = 1 })
+    latch.press(l, 1, "right")
+    for _ = 1, 30 do sim.step(w, latch.consume(l, { 8 })) end
+    T.eq(w.players[1].gait, movement.GAIT_WALK, "holding must stay walk, not dash")
   end },
 }

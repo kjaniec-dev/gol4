@@ -25,6 +25,7 @@ local scenes = {
 local current
 local smoke
 local shots
+local gif
 
 local function set_scene(name)
   current = scenes[name]
@@ -48,6 +49,14 @@ function love.load(args)
       }
     elseif a == "--shots" then
       shots = { list = require("tools.shots"), idx = 1, phase = "setup" }
+    elseif a == "--gif" then
+      local sc = require("tools.gif")
+      gif = {
+        sc = sc,
+        world = sim.new({ seed = sc.seed, players = sc.players }),
+        tl = input.timeline(sc.ticks, sc.players, sc.events),
+        t = 0, frame = 0, capture = false,
+      }
     end
   end
   set_scene("boot")
@@ -90,6 +99,19 @@ local function shots_capture()
 end
 
 function love.update(dt)
+  if gif then
+    -- Step one sim tick per frame and flag a capture; deterministic, no wall clock.
+    if gif.t < gif.sc.ticks then
+      gif.t = gif.t + 1
+      sim.step(gif.world, gif.tl[gif.t])
+      if gif.t % (gif.sc.stride or 1) == 0 then
+        gif.capture = true
+      end
+    else
+      love.event.quit(0)
+    end
+    return
+  end
   if shots then
     shots_update()
     return
@@ -121,7 +143,17 @@ end
 
 function love.draw()
   screen.begin_frame()
-  if shots then
+  if gif then
+    draw.match(gif.world, 1)
+    if gif.capture then
+      gif.capture = false
+      gif.frame = gif.frame + 1
+      local dir = os.getenv("GOL4_GIF_OUT") or "build/gif"
+      local f = assert(io.open(string.format("%s/frame_%04d.png", dir, gif.frame), "wb"))
+      f:write(screen.capture_png())
+      f:close()
+    end
+  elseif shots then
     if shots.world then
       draw.match(shots.world, 1)
     end

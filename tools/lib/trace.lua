@@ -22,6 +22,14 @@ function trace.flatten(world)
     s["p" .. p.id .. "_x"] = p.x
     s["p" .. p.id .. "_y"] = p.y
     s["p" .. p.id .. "_mask"] = p.mask
+    -- G3: movement state for trajectory comparison (jump height, velocity, gait).
+    s["p" .. p.id .. "_z"] = p.z
+    s["p" .. p.id .. "_vx"] = p.vx
+    s["p" .. p.id .. "_vy"] = p.vy
+    s["p" .. p.id .. "_vz"] = p.vz
+    s["p" .. p.id .. "_state"] = p.state
+    s["p" .. p.id .. "_face"] = p.face
+    s["p" .. p.id .. "_gait"] = p.gait
   end
   -- G2: camera offsets are part of the deterministic trace (scroll replays).
   s.cam_x = world.cam.x

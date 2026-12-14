@@ -108,8 +108,9 @@ return {
     T.table_eq(vars, { "p1_x", "p1_y" })
     T.eq(#rows, 20)
     T.eq(rows[1].frame, 0)
-    T.eq(rows[1].state.p1_x, 257)
-    T.eq(rows[20].state.p1_x, 276)
+    -- G3: fixture regenerated to the fixed-point walk-right trajectory (scale=1).
+    T.eq(rows[1].state.p1_x, 65664)
+    T.eq(rows[20].state.p1_x, 68932)
   end },
   { name = "harness: compare passes on matching traces (tolerance 0)", fn = function()
     local gh, gr = trace.capture(cmp_scenario)
@@ -117,7 +118,7 @@ return {
     local rh = { format = "gol4-trace", version = 1, kind = "reference", source = ref_meta, vars = vars }
     local mapping = "synthetic fixture: walk-right-20f is the same protocol as harness-compare"
     local report = compare.run(rh, rows, gh, gr,
-      { vars = { "p1_x", "p1_y" }, tolerance = 0, scale = 256, scenario_mapping = mapping })
+      { vars = { "p1_x", "p1_y" }, tolerance = 0, scale = 1, scenario_mapping = mapping })
     T.ok(report.pass, "expected pass")
     T.eq(report.vars.p1_x.compared, 20)
     T.eq(report.vars.p1_x.max_abs_diff, 0)
@@ -131,12 +132,12 @@ return {
     local rh = { format = "gol4-trace", version = 1, kind = "reference", source = ref_meta, vars = vars }
     local mapping = "synthetic fixture: walk-right-20f is the same protocol as harness-compare"
     local strict = compare.run(rh, rows, gh, gr,
-      { vars = { "p1_x" }, tolerance = 0, scale = 256, scenario_mapping = mapping })
+      { vars = { "p1_x" }, tolerance = 0, scale = 1, scenario_mapping = mapping })
     T.ok(not strict.pass)
     T.eq(strict.vars.p1_x.first_divergence, 0)
     T.eq(strict.vars.p1_x.max_abs_diff, 1)
     local loose = compare.run(rh, rows, gh, gr,
-      { vars = { "p1_x" }, tolerance = 1, scale = 256, scenario_mapping = mapping })
+      { vars = { "p1_x" }, tolerance = 1, scale = 1, scenario_mapping = mapping })
     T.ok(loose.pass)
   end },
   { name = "harness: compare refuses reference traces without evidence metadata", fn = function()

@@ -15,8 +15,41 @@
 -- legitimately changes the scrolling camera trace, so g2-scroll is regenerated.
 -- g1-smoke / g1-four-player never reach a clamp and are UNCHANGED.
 --   g2-scroll:      921a6ce0 (G2) -> 70d1abed (G2 remediation)
+--
+-- G3 (2026-12-13): hashes regenerated because the sim legitimately changed:
+-- the G2 placeholder D-pad motion is replaced by the G3 movement system
+-- (walk/dash/hustle, accel/decel, run-rank speeds, A+B jump on a Z axis) and the
+-- canonical serialization grew to v3 (movement fields). All three scenarios use
+-- the same seeds/inputs except g2-scroll, whose long traversals now use the G3
+-- double-tap dash so the replay still crosses the pitch and reaches both endpoint
+-- clamps (the provisional walk is slower than the G2 placeholder). These are
+-- intentional movement + canonical-state changes, not regressions.
+--   g1-smoke:       8267f5ce (G2) -> 7fdde483 (G3)
+--   g1-four-player: 3c01d2b9 (G2) -> 6c279857 (G3)
+--   g2-scroll:      70d1abed (G2) -> c197a026 (G3)
+-- New G3 golden replays (movement system + jump trajectory):
+--   g3-movement:    3466405b (walk/dash/hustle/diagonal/lane-shift/turn, 2 players)
+--   g3-jump:        a5ee77c8 (directional/dashing/straight jumps + landing recovery)
+--
+-- G3 review remediation (2026-12-13): hashes regenerated for two legitimate reasons:
+--   (F-01) canonical serialization grew to v4: run_rank (stable integer code) is now
+--          hashed because it drives speed and is settable via sim.new(opts.ranks);
+--   (F-03) last_dir_tick (idle-decay reference) is now hashed, and the gait rules were
+--          refined (same-direction re-press maintains the established tier; sustained
+--          idle decays it) so a sustained dash can hustle on the next double-tap;
+--   (F-02) pause/resume re-baselines held movement input (seed walk, clear stale taps).
+-- Every replay's hash changes at least from the v4 serialization; scenarios with pauses
+-- or long idles may also reflect the F-02/F-03 behavior refinements. The g2-scroll camera
+-- offset trace is UNCHANGED (asserted in test_camera.lua); only its canonical hash moved.
+--   g1-smoke:       7fdde483 (G3) -> f72a8c4b (G3 remediation)
+--   g1-four-player: 6c279857 (G3) -> 151e61ba (G3 remediation)
+--   g2-scroll:      c197a026 (G3) -> 5f0b7d35 (G3 remediation)
+--   g3-movement:    3466405b (G3) -> 8a7dc1d2 (G3 remediation)
+--   g3-jump:        a5ee77c8 (G3) -> 0ad149c4 (G3 remediation)
 return {
-  ["g1-smoke"] = "8267f5ce",
-  ["g1-four-player"] = "3c01d2b9",
-  ["g2-scroll"] = "70d1abed",
+  ["g1-smoke"] = "f72a8c4b",
+  ["g1-four-player"] = "151e61ba",
+  ["g2-scroll"] = "5f0b7d35",
+  ["g3-movement"] = "8a7dc1d2",
+  ["g3-jump"] = "0ad149c4",
 }

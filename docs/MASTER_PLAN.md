@@ -412,3 +412,38 @@ a golden camera-offset trace. G1 replay goldens regenerated (world grew; seriali
 camera): g1-smoke `8267f5ce`, g1-four-player `3c01d2b9`, g2-scroll `921a6ce0`. Visual evidence:
 `love . --shots` PNGs (left/mid/right goal, scroll frames, window sizes, stands). No ball
 physics, AI, rules, combat, or full movement (G3+). Draft PR; awaiting review + owner approval.
+
+## 12. G2 acceptance & G3 status (2026-12-13)
+
+**G2 merged:** squash `39c84c96cc18858a255349843523d5714d0b9122` (PR #3 at owner-approved exact
+HEAD `873f68eb5e2107ca49ba2e2b43ae439196f3b639`). Independent technical & visual review APPROVED;
+CI run 49153795248 at that HEAD all 6 jobs green; post-merge main CI (run 49164396676) all green.
+
+**G2 owner macOS native acceptance (truthful record):** N1–N10 all PASS; no additional findings
+or visual objections. No gamepad or perfect-Retina-text verification is claimed beyond what G1
+recorded. Linux/Windows rely on documented CI evidence only (amendment 3).
+
+**G3 (this branch, `g3/player-movement`):** deterministic player movement & animation replacing
+the G2 placeholder. 8-direction walk with facing + explicit states; tick-based double-tap dash and
+chained double-tap hustle; fixed-point accel/decel/turning; A+B jump on a separate fixed-point Z
+axis (gravity, directional/dashing takeoff, ground shadow on the pitch, landing crouch + recovery,
+camera follows ground not elevation); dry run-rank speed model; lane shift; playable boundaries;
+deterministic opposing/simultaneous input resolution. Original directional sprite set (5 views ×
+idle/walk/run/jump/land) with flip-based mirrors, foot anchoring, depth by ground position,
+pause-stable presentation. All tuning constants centralized in `src/data/movement.lua`, tagged
+PROVISIONAL (ESTIMATED) pending measurement queue #2; the movement *model* is DOCUMENTED. No ball,
+possession, passing/shooting, AI, combat, rules, or G4+ work. Double jump (MV-05) left
+Blocked/confirm. Tests: movement/jump/animation suites + `g3-movement`/`g3-jump` golden replays;
+G1/G2 goldens regenerated for the intentional movement + serialization-v3 change (g1-smoke
+`7fdde483`, g1-four-player `6c279857`, g2-scroll `c197a026`; g2-scroll traversals now dash to still
+reach both clamps). Visual evidence: `docs/evidence/g3/` (directional & animation contact sheets,
+walk/sprint/jump screenshots, gameplay GIF). Draft PR; awaiting review + owner approval.
+
+**G3 review remediation (2026-12-13, PR #4, CHANGES REQUESTED → addressed):** F-01 `run_rank` made
+canonical (integer code, validated at creation) + `last_dir_tick` audited in; serialization v3→v4.
+F-02 deterministic pause/resume input (held direction works after resume, no stale dash, no
+unintended jump, G2 pause stability preserved). F-03 sustained-dash hustle escalation (same-direction
+re-press maintains tier; new direction resets; sustained idle decays). Added `test_pause_input` +
+F-01/F-03 regressions (283 headless tests). Goldens regenerated (v4 + behavior): g1-smoke `f72a8c4b`,
+g1-four-player `151e61ba`, g2-scroll `5f0b7d35` (camera trace unchanged), g3-movement `8a7dc1d2`,
+g3-jump `0ad149c4`. Existing visual evidence byte-identical (no asset redesign). Still Draft; no G4.

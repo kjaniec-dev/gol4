@@ -47,18 +47,18 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 
 | ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
 |---|---|---|---|---|---|---|
-| MV-01 | 8-dir walk | S1,S4,S10 | DOCUMENTED | High | G3 | Not started |
-| MV-02 | Dash (double-tap direction) | S4,S9,S10 | DOCUMENTED | High | G3 | Not started |
-| MV-03 | Hustle/hyper-dash (double-tap again) | S4,S9,S11 | DOCUMENTED | High | G3 | Not started |
-| MV-04 | Jump (A+B), directional/dashing jump | S1,S4,S9 | DOCUMENTED | High | G3 | Not started |
-| MV-05 | Double jump (A+B ×2) | S1 | DOCUMENTED | Low | G3 | Blocked (confirm) |
-| MV-06 | Lane shift u/d while dashing | S4 | DOCUMENTED | Medium | G3 | Not started |
-| MV-07 | Crouch / get-up state | S4 | DOCUMENTED | Medium | G3,G8 | Not started |
+| MV-01 | 8-dir walk | S1,S4,S10 | DOCUMENTED | High | G3 | Provisional (G3: 8-dir walk + facing/states, opposing-input cancel; speeds ESTIMATED) |
+| MV-02 | Dash (double-tap direction) | S4,S9,S10 | DOCUMENTED | High | G3 | Provisional (G3: tick-based double-tap dash; window ESTIMATED) |
+| MV-03 | Hustle/hyper-dash (double-tap again) | S4,S9,S11 | DOCUMENTED | High | G3 | Provisional (G3: chained double-tap hustle, capped; ESTIMATED) |
+| MV-04 | Jump (A+B), directional/dashing jump | S1,S4,S9 | DOCUMENTED | High | G3 | Provisional (G3: A+B on fixed-point Z, directional/dashing takeoff, ground shadow; height/gravity ESTIMATED) |
+| MV-05 | Double jump (A+B ×2) | S1 | DOCUMENTED | Low | G3 | Blocked (confirm; not implemented — may be jump-on-teammate/ball, no ball in G3) |
+| MV-06 | Lane shift u/d while dashing | S4 | DOCUMENTED | Medium | G3 | Provisional (G3: up/down while dashing keeps gait = diagonal lane shift; speed ESTIMATED) |
+| MV-07 | Crouch / get-up state | S4 | DOCUMENTED | Medium | G3,G8 | Provisional (G3: landing crouch + recovery; get-up after fall is G8) |
 | MV-08 | Ground crawl (hold dir after dive) | S9,S10,S11 | DOCUMENTED | Medium | G8,G9 | Not started |
 | MV-09 | Ball-riding movement | S9,S10,S17 | DOCUMENTED | Medium | G4,G9 | Not started |
 | MV-10 | Piggyback/combine movement | S9,S10,S17 | DOCUMENTED | Medium | G9 | Not started |
-| MV-11 | Run ranks A–D + surface×weather speed table | S2,S6 | DOCUMENTED | Medium | G3,G13 | Not started |
-| MV-12 | Speeds/accel/jump gravity/tap windows (numbers) | — | UNKNOWN | Low | G3 | Blocked (measure) |
+| MV-11 | Run ranks A–D + surface×weather speed table | S2,S6 | DOCUMENTED | Medium | G3,G13 | Provisional (G3: dry run-rank ordering A>B=C=D run / A<B<C<D walk; magnitudes ESTIMATED; surface×weather table G11/G12) |
+| MV-12 | Speeds/accel/jump gravity/tap windows (numbers) | — | UNKNOWN | Low | G3 | Blocked (measure; implemented as tagged ESTIMATED provisionals, not parity) |
 
 ## 4. Controls (context-sensitive)
 
@@ -220,11 +220,11 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 
 | ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
 |---|---|---|---|---|---|---|
-| AR-01 | Super-deformed proportions, distinct faces | S7,S1 gallery | DOCUMENTED | Medium | G19 (min G2) | Provisional (G2: original 16×24 SD sprite + shadow; faces/animation G3/G19) |
+| AR-01 | Super-deformed proportions, distinct faces | S7,S1 gallery | DOCUMENTED | Medium | G19 (min G2) | Provisional (G2 sprite; G3 directional set + idle/walk/run/jump/land animation; distinct faces G19) |
 | AR-02 | Sprite reuse from Downtown Nekketsu | S7 | DOCUMENTED | Low | G19 | Not started (clean-room: do not copy) |
 | AR-03 | Weather/surface visual effects | S1,S8 | DOCUMENTED | Medium | G11,G12,G19 | Not started |
 | AR-04 | Selectable BGM; composers Sawa/Urabe | S1,S6 | DOCUMENTED | Medium | G19 | Not started (original audio only) |
-| AR-05 | Sprite px sizes / palettes / frame counts / durations | S1 gallery (stills) | ESTIMATED | Low | G19 | Provisional (G2: ≈16×24 sprite screenshot-measured; frame counts/durations Blocked) |
+| AR-05 | Sprite px sizes / palettes / frame counts / durations | S1 gallery (stills) | ESTIMATED | Low | G19 | Provisional (G3: 16×24 directional set, 5 views x idle/walk2/run2/jump/land; reference stills ≈19×29-30; frame counts/cadence ESTIMATED, Blocked on measurement) |
 | AR-06 | SFX/BGM track list & tempos | — | UNKNOWN | Low | G19 | Blocked (measure) |
 
 ---
@@ -288,3 +288,40 @@ the following visual corrections were made within G2 scope (no G3 work):
   optional non-reference `SHOW_STANDS` variant, default off). Striped grass + black HUD retained.
 All corrections remain DOCUMENTED-character / ESTIMATED-quantities; **no parity is claimed and
 nothing is VERIFIED** (no emulator run). Evidence: `docs/evidence/g2/` (regenerated renders).
+
+**G3 note (2026-12-13):** player movement & animation implemented with **provisional (ESTIMATED)**
+constants (`src/data/movement.lua`). MV-01/02/03/04/06/07/11 move to `Provisional`; MV-05 (double
+jump) stays `Blocked (confirm)` and is not implemented; MV-12 (numeric constants) stays
+`Blocked (measure)`. AR-01/AR-05 updated for the directional sprite set + animation. The movement
+*model* (8-dir walk, double-tap dash, chained hustle, A+B jump on a Z axis with ground shadow,
+landing crouch, dry run-rank ordering, lane shift) is **DOCUMENTED** (S1/S2/S4/S9/S10/S11); every
+speed/accel/tap-window/jump constant and animation cadence is **ESTIMATED**, pending measurement
+queue #2. Reference stills (S21) were studied offline for pose character only (never committed).
+Accessible primary sources (S1/S2) were re-fetched; S9/S10/S11/S19 are behind a network-approval
+gate and could not be re-fetched (G0 transcriptions stand). **No emulator run; no parity claimed;
+nothing VERIFIED.** Golden hashes regenerated for the intentional movement + canonical-state (v3)
+change; new `g3-movement` / `g3-jump` replays added. Evidence: `docs/evidence/g3/` (directional &
+animation contact sheets, walk/sprint/jump screenshots, gameplay GIF).
+
+**G3 review remediation (2026-12-13, PR #4):** independent review returned CHANGES REQUESTED;
+the following narrow corrections were made within G3 scope (no asset redesign, no G4 work):
+- **F-01** `run_rank` is now canonical (stable integer code A–D→1–4) and validated at world
+  creation, since it drives speed and is settable via `sim.new(opts.ranks)`. Audited the new
+  movement fields: `last_dir_tick` (F-03 idle-decay reference) is also future-affecting and now
+  canonical; render-only `px/py/pz` remain excluded. Serialization bumped **v3→v4**; all golden
+  hashes regenerated (at minimum from the v4 fields). Regression: different ranks hash differently
+  at tick 0 and diverge under identical inputs; identical ranks stay deterministic.
+- **F-02** deterministic pause/resume input semantics: on resume, stale tap memory is cleared and
+  a held direction is seeded to walk (held movement works after pause); an established pre-pause
+  gait persists while held; A+B held during pause does not re-jump. G2 pause presentation stability
+  preserved. Regressions for idle/walking/dashing/airborne resume.
+- **F-03** sustained-dash hustle escalation: a single re-press of the same direction maintains the
+  established tier, so a dash held longer than `TAP_WINDOW` still hustles on the next double-tap
+  (documented "double-tap again while dashing", S9/S11); a new direction resets to walk; sustained
+  idle decays the tier. Regressions for sustained-dash escalation, release/cancellation, direction
+  change and timeout. The escalation shape is DOCUMENTED; maintain/decay thresholds ESTIMATED.
+All corrections remain DOCUMENTED-character / ESTIMATED-quantities; **no parity claimed, nothing
+VERIFIED** (no emulator run). Existing visual evidence scenarios are byte-identical after the fixes
+(no runtime change to them); `docs/evidence/g3/` unchanged. Goldens: g1-smoke `f72a8c4b`,
+g1-four-player `151e61ba`, g2-scroll `5f0b7d35` (camera trace unchanged), g3-movement `8a7dc1d2`,
+g3-jump `0ad149c4`.
