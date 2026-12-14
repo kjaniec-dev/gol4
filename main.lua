@@ -5,10 +5,11 @@
 -- latch so sub-tick taps are never lost (F-03). Render/audio never feed back
 -- into the sim.
 --
--- CI smoke mode: `love . --smoke` runs the canonical src/smoke.lua scenario
--- for a fixed number of ticks (no wall-clock dependence), writes the
--- canonical state hash to $GOL4_SMOKE_OUT (or smoke_hash.txt) and quits 0.
--- The hash must equal the headless tools/replay.lua hash on every platform.
+-- CI smoke mode: `love . --smoke` runs the canonical G1 (src/smoke.lua) and
+-- G4 (src/smoke_g4.lua) scenarios for a fixed number of ticks (no wall-clock
+-- dependence) and writes each canonical state hash to $GOL4_SMOKE_OUT /
+-- $GOL4_SMOKE_G4_OUT (or smoke_hash.txt / smoke_hash_g4.txt), then quits 0.
+-- Each hash must equal the headless tools/replay.lua hash on every platform.
 
 local screen = require("src.render.screen")
 local draw = require("src.render.draw")
@@ -34,19 +35,31 @@ local function set_scene(name)
   end
 end
 
+-- Smoke scenarios run sequentially; each writes its own canonical hash file.
+-- The G1 scenario keeps the original env var / file name; the G4 runtime
+-- smoke (ball actions + possession) adds a second, separately compared hash.
+local function smoke_start(s, sc)
+  s.scenario = sc
+  s.world = sim.new({ seed = sc.seed, players = sc.players })
+  s.tl = input.timeline(sc.ticks, sc.players, sc.events)
+  s.t = 0
+end
+
+local function smoke_out_path(name)
+  if name == "g4-smoke" then
+    return os.getenv("GOL4_SMOKE_G4_OUT") or "smoke_hash_g4.txt"
+  end
+  return os.getenv("GOL4_SMOKE_OUT") or "smoke_hash.txt"
+end
+
 function love.load(args)
   screen.init()
   draw.init()
   audio.init()
   for _, a in ipairs(args or {}) do
     if a == "--smoke" then
-      local sc = require("src.smoke")
-      smoke = {
-        scenario = sc,
-        world = sim.new({ seed = sc.seed, players = sc.players }),
-        tl = input.timeline(sc.ticks, sc.players, sc.events),
-        t = 0,
-      }
+      smoke = { list = { require("src.smoke"), require("src.smoke_g4") }, idx = 1 }
+      smoke_start(smoke, smoke.list[1])
     elseif a == "--shots" then
       shots = { list = require("tools.shots"), idx = 1, phase = "setup" }
     elseif a == "--gif" then
@@ -127,12 +140,17 @@ function love.update(dt)
     end
     if smoke.t >= smoke.scenario.ticks then
       local hash = state.hash(smoke.world)
-      local path = os.getenv("GOL4_SMOKE_OUT") or "smoke_hash.txt"
+      local path = smoke_out_path(smoke.scenario.name)
       local f = assert(io.open(path, "wb"))
       f:write(hash .. "\n")
       f:close()
-      print("GOL4_SMOKE_HASH=" .. hash)
-      love.event.quit(0)
+      print("GOL4_SMOKE_HASH=" .. hash .. " (" .. smoke.scenario.name .. ")")
+      if smoke.idx < #smoke.list then
+        smoke.idx = smoke.idx + 1
+        smoke_start(smoke, smoke.list[smoke.idx])
+      else
+        love.event.quit(0)
+      end
     end
     return
   end

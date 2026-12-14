@@ -37,6 +37,18 @@ end
 -- Let a carrier decelerate to rest (ball settles at the feet).
 local function settle(w) step(w, 0, 6) end
 
+-- Jump WITH ball (up+A+B) and step to the landing tick: the carrier is
+-- grounded again with land_timer just set (landing crouch / recovery).
+local function jump_and_land(w)
+  step(w, input.mask({ "up", "a", "b" }), 1)
+  assert(w.players[1].vz == movement.JUMP_VZ, "setup: carrier must take off")
+  for _ = 1, 60 do
+    step(w, 0, 1)
+    if w.players[1].land_timer > 0 then return end
+  end
+  error("setup: carrier never landed")
+end
+
 -- Press a single button for one tick, then wait out the combo window so the
 -- delayed single action fires. Returns the world.
 local function fire_single(w, btn)
@@ -305,6 +317,141 @@ cases[#cases + 1] = { name = "actions: staggered physical A then B via latch res
   T.eq(w.ball.owner, 0)
   T.eq(w.ball.vz, balldata.FLOAT_VZ - 2 * balldata.GRAVITY, "float fired, not pass+shot")
   T.eq(w.players[1].action, balldata.ACTION.KICK, "float pose, not shoot")
+end }
+
+-- G4 review remediation F-02: action eligibility consistency. A grounded
+-- slide tackle cannot reach an airborne carrier's carried ball; every ball
+-- action (single A/B and A+B context) respects landing recovery AND action
+-- recovery. Ordinary grounded tackle behavior is preserved.
+
+cases[#cases + 1] = { name = "actions: grounded slide cannot steal an airborne carrier's ball (F-02)", fn = function()
+  local w = sim.new({ seed = 1, players = 2 })
+  local p1, p2 = w.players[1], w.players[2]
+  p2.x, p2.y = fx.from_int(288), fx.from_int(112)
+  ballmod.give(w.ball, 2)
+  w.ball.x, w.ball.y = p2.x, p2.y
+  p1.x, p1.y = fx.from_int(280), fx.from_int(112) -- within TACKLE_RANGE
+  -- P1 presses A; the delayed intent fires while P2 is airborne at z=5.25
+  -- (<= PICKUP_MAX_Z): the carrier-airborne check alone must block the steal.
+  sim.step(w, { A, 0 })
+  sim.step(w, { 0, input.mask({ "up", "a", "b" }) }) -- P2 jumps WITH ball
+  sim.step(w, { 0, 0 })
+  sim.step(w, { 0, 0 }) -- A intent fires here (AB_WINDOW = 3)
+  T.ok(p2.z > 0 and p2.z <= balldata.PICKUP_MAX_Z,
+    "setup: carrier airborne below pickup max z, got " .. fx.to_number(p2.z))
+  T.eq(w.ball.owner, 2, "airborne carrier keeps the ball (low airborne)")
+  T.eq(p1.action, balldata.ACTION.NONE, "no slide pose on a blocked steal")
+  -- press again; the intent fires near the apex (ball above PICKUP_MAX_Z)
+  sim.step(w, { A, 0 })
+  sim.step(w, { 0, 0 })
+  sim.step(w, { 0, 0 })
+  sim.step(w, { 0, 0 })
+  T.ok(w.ball.z > balldata.PICKUP_MAX_Z, "setup: carried ball above pickup max z")
+  T.eq(w.ball.owner, 2, "airborne carrier keeps the ball (apex)")
+  -- once P2 lands, the ordinary grounded steal works again (reposition P1
+  -- beside the landed carrier: the jump drifted P2 up the pitch)
+  for _ = 1, 40 do
+    sim.step(w, { 0, 0 })
+    if p2.land_timer > 0 then break end
+  end
+  T.ok(p2.z == 0 and p2.vz == 0, "setup: carrier landed")
+  p1.x, p1.y = p2.x - fx.from_int(8), p2.y
+  fire_single(w, A)
+  T.eq(w.ball.owner, 1, "grounded steal works once the carrier is down")
+  T.eq(p1.action, balldata.ACTION.SLIDE)
+end }
+
+cases[#cases + 1] = { name = "actions: landing recovery gates single A/B ball actions (F-02)", fn = function()
+  local w = acquire()
+  settle(w)
+  jump_and_land(w)
+  local p, b = w.players[1], w.ball
+  step(w, A, 1) -- crouch: pending A
+  step(w, B, 1) -- crouch: pending B
+  step(w, 0, 3) -- A fires (crouch tick 4), B fires (crouch tick 5)
+  T.ok(p.land_timer > 0, "setup: intents fired during the landing crouch")
+  T.eq(b.owner, 1, "no pass during landing recovery")
+  T.eq(b.vx, 0, "no pass impulse during landing recovery")
+  T.eq(b.vy, 0, "no shot impulse during landing recovery")
+  T.eq(b.vz, 0)
+  T.eq(p.action, balldata.ACTION.NONE)
+  T.eq(p.action_timer, 0)
+  -- after the crouch a fresh A passes normally
+  step(w, 0, 10)
+  T.eq(p.land_timer, 0)
+  fire_single(w, A)
+  T.eq(b.owner, 0, "pass works after landing recovery")
+end }
+
+cases[#cases + 1] = { name = "actions: landing recovery gates A+B context actions (F-02)", fn = function()
+  local w = acquire()
+  settle(w)
+  jump_and_land(w)
+  local p, b = w.players[1], w.ball
+  step(w, input.mask({ "left", "a", "b" }), 1)
+  T.eq(b.owner, 1, "no heel lift during landing recovery")
+  step(w, 0, 1)
+  step(w, AB, 1)
+  T.eq(b.owner, 1, "no float during landing recovery")
+  T.eq(b.vz, 0)
+  step(w, 0, 1)
+  step(w, input.mask({ "up", "a", "b" }), 1)
+  T.eq(p.vz, 0, "no jump-with-ball during landing recovery")
+  T.eq(p.z, 0)
+  T.eq(b.owner, 1)
+  T.eq(p.action, balldata.ACTION.NONE)
+  T.eq(p.action_timer, 0)
+  -- after the crouch the float fires normally
+  step(w, 0, 10)
+  T.eq(p.land_timer, 0)
+  step(w, AB, 1)
+  T.eq(b.owner, 0, "float works after landing recovery")
+  T.ok(b.vz > 0)
+end }
+
+cases[#cases + 1] = { name = "actions: action recovery gates A+B context actions after a steal (F-02)", fn = function()
+  local w = sim.new({ seed = 1, players = 2 })
+  local p1, p2 = w.players[1], w.players[2]
+  p2.x, p2.y = fx.from_int(288), fx.from_int(112)
+  ballmod.give(w.ball, 2)
+  w.ball.x, w.ball.y = p2.x, p2.y
+  p1.x, p1.y = fx.from_int(280), fx.from_int(112)
+  fire_single(w, A) -- minimal slide-tackle steal; SLIDE_TICKS recovery starts
+  T.eq(w.ball.owner, 1)
+  T.ok(p1.action_timer > 0, "setup: slide recovery active")
+  step(w, AB, 1)
+  T.eq(w.ball.owner, 1, "no float during slide recovery")
+  step(w, 0, 1)
+  step(w, input.mask({ "left", "a", "b" }), 1)
+  T.eq(w.ball.owner, 1, "no heel lift during slide recovery")
+  step(w, 0, 1)
+  step(w, input.mask({ "up", "a", "b" }), 1)
+  T.eq(p1.vz, 0, "no jump-with-ball during slide recovery")
+  T.eq(w.ball.owner, 1)
+  -- after the recovery the float fires (idle P2 may intercept the release)
+  step(w, 0, balldata.SLIDE_TICKS)
+  T.eq(p1.action_timer, 0)
+  step(w, AB, 1)
+  T.neq(w.ball.owner, 1, "float releases the ball after slide recovery")
+  T.ok(w.ball.vz > 0, "float impulse applied after slide recovery")
+  T.eq(p1.action, balldata.ACTION.KICK)
+end }
+
+cases[#cases + 1] = { name = "actions: slide recovery gates an immediate pass (F-02)", fn = function()
+  local w = sim.new({ seed = 1, players = 2 })
+  local p1, p2 = w.players[1], w.players[2]
+  p2.x, p2.y = fx.from_int(288), fx.from_int(112)
+  ballmod.give(w.ball, 2)
+  w.ball.x, w.ball.y = p2.x, p2.y
+  p1.x, p1.y = fx.from_int(280), fx.from_int(112)
+  fire_single(w, A) -- steal
+  T.eq(w.ball.owner, 1)
+  fire_single(w, A) -- immediate second A: still in slide recovery
+  T.eq(w.ball.owner, 1, "no pass during slide recovery")
+  T.eq(w.ball.vx, 0)
+  step(w, 0, balldata.SLIDE_TICKS)
+  fire_single(w, A)
+  T.eq(w.ball.owner, 0, "pass works after slide recovery")
 end }
 
 return cases

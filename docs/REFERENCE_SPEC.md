@@ -301,20 +301,36 @@ ball/pose character only (never committed).
   radius `10` px. Simultaneous pickup resolves by **nearest distance, then lowest player id**
   (deterministic). A kicker is locked out of re-acquiring for `10` ticks (others may intercept
   immediately). Control radius `14` px: the ball leaving it loses possession (sharp turns at speed).
-- **Dribbling:** periodic touches toward a lead point `10` px ahead of the carrier; cadence per gait
-  (walk `10` / dash `7` / hustle `5` ticks). Touch velocity = carrier velocity + (target − ball)/period,
-  so the ball stays ahead but inside the control radius; friction between touches shrinks the lead.
+- **Dribbling:** periodic touches toward a lead point at **Euclidean** `10` px ahead of the carrier
+  (diagonal facings scale each axis by `181/256 ≈ 1/√2` so the target stays inside the Euclidean
+  control radius — review F-01); cadence per gait (walk `10` / dash `7` / hustle `5` ticks). Touch
+  velocity = carrier velocity + (target − ball)/period, so the ball stays ahead but inside the control
+  radius; friction between touches shrinks the lead. Sustained straight dribbling keeps possession in
+  all eight directions at every gait; sharp turns at speed still drop it. The G3 player movement
+  diagonal factor (`movement.DIAG = 1`, full per-axis speed) is unchanged.
   Idle carrier rests the ball at a `6` px facing foot offset. Jump-with-ball carries the ball at the
   carrier's elevation; float/heel-lift release it.
 - **Context actions (§4):** A pass / B shoot / A+B float (no dir) / horizontal-dir+A+B heel lift /
   u/d-or-dash+A+B jump WITH ball / A near an opposing carrier = minimal slide-tackle steal (direct
   transfer, reach `14` px, no knockdown — G8). Single A/B presses are delayed `AB_WINDOW = 3` ticks so
   a staggered second button resolves as A+B, never as separate pass+shot; A+B without possession is
-  exactly the G3 jump. Kick recovery `8` ticks gates re-kick. Aerial actions are G9.
+  exactly the G3 jump. **One eligibility contract for every ball action (review F-02):** grounded +
+  landing recovery complete + action recovery complete (kick recovery `8` ticks gates re-kick; the
+  landing crouch gates kicks and context actions alike). The slide steal additionally requires a
+  **grounded carrier** and a ball at foot-control height (z ≤ `6` px) — a grounded slide cannot reach
+  an airborne carrier's carried ball. Aerial actions are G9.
 - **Environment hooks (G11/G12):** canonical `wet` (0..4), `electrified` (0/1), `buried` (0/1) flags,
   default dry/normal/unburied, **no G4 mechanics** beyond a presentation-only wet blue tint (B-04).
-- **Boundary / out-of-play:** the free ball clamps to the playable rectangle and records an
-  `out_side`/`out_tick` hook (left/right/far/near); set-piece consumption is G5. Provisional wall-stop.
+- **Boundary / out-of-play (review F-03 contract for G5):** the free ball clamps to the playable
+  rectangle (provisional wall-stop) and records the **first** crossing as a pending event:
+  `out_side` (left/right/far/near), `out_tick`, clamped crossing position `out_x`/`out_y`, elevation
+  `out_z`, and `out_player` (last-touch identity, tracked through kicks/pickups/transfers/dribble
+  touches). A pending event is never overwritten by later contacts and never silently lost;
+  `ball.consume_out()` is the only reset (returns the event, clears the hook, next crossing records
+  fresh). Simultaneous corner crossings resolve deterministically to the goal-line side (PROVISIONAL
+  rule; G5 may refine using `out_player`). Possessed-ball clamping records no event (whether a carrier
+  can dribble the ball out is a G5 rules decision, original UNKNOWN). Set-piece consumption is G5.
+  All event fields are canonical (serialization v6).
 - **Camera:** follows the controlled player as approved (G2/G3); while the ball is free and
   moving/flying it follows the ball's ground position (minimal PROVISIONAL extension; original
   free-ball camera logic UNKNOWN). Elevation never feeds the camera. G1–G3 camera traces unchanged.

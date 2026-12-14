@@ -66,13 +66,41 @@
 --   g4-dribbling:           498297f3 (walk/dash/hustle dribble, lane shift, turn, rest)
 --   g4-possession-transfer: b2946d7c (pass reception, slide-tackle steal, shot)
 -- All hashes independently re-verified with exact-integer Python (FNV-1a-add).
+--
+-- G4 review remediation (2026-12-14): hashes regenerated because the canonical
+-- serialization grew to v6 (review F-03): the boundary-event record
+-- (out_x/out_y/out_z/out_player) and last_touch are future-affecting (G5 set
+-- pieces consume them) and are now hashed. This is a serialization change, NOT
+-- a behavior change to any committed replay: stripping the v6 additions from
+-- each replay's final state reproduces its G4 v5 hash EXACTLY (verified for all
+-- eight scenarios; player + camera state byte-identical). The F-01 diagonal
+-- lead fix changes the g4-dribbling MID-trace (ticks 162-211: the diagonal lane
+-- shift is now controlled inside the Euclidean control radius) but the final
+-- rest state converges, so its v5 hash was already unchanged. The F-02
+-- eligibility gates (airborne steal, landing/kick recovery) never fire in any
+-- committed replay. The g2-scroll camera offset trace is UNCHANGED.
+--   g1-smoke:               48f3f38a (G4) -> 5e9c26ab (v6 serialization only)
+--   g1-four-player:         bbdf56fd (G4) -> 1ac6df94 (v6 serialization only)
+--   g2-scroll:              cee6074e (G4) -> ab13b8e5 (v6 serialization only)
+--   g3-movement:            dcdde39b (G4) -> 4acd9fe8 (v6 serialization only)
+--   g3-jump:                63059302 (G4) -> 8e8a4095 (v6 serialization only)
+--   g4-ball-physics:        2d142677 (G4) -> c01f52d5 (v6 serialization only)
+--   g4-dribbling:           498297f3 (G4) -> b107736f (v6 serialization only)
+--   g4-possession-transfer: b2946d7c (G4) -> 28b07ba2 (v6 serialization only)
+-- New G4 runtime smoke replay (headless CI hash source + LÖVE runtime smoke):
+--   g4-smoke:               55a1f446 (pickup, walk/dash/hustle + diagonal
+--                           dribble, pass reception, slide steal,
+--                           jump-with-ball, float, shot + boundary out event,
+--                           re-acquire)
+-- All hashes independently re-verified with exact-integer Python (FNV-1a-add).
 return {
-  ["g1-smoke"] = "48f3f38a",
-  ["g1-four-player"] = "bbdf56fd",
-  ["g2-scroll"] = "cee6074e",
-  ["g3-movement"] = "dcdde39b",
-  ["g3-jump"] = "63059302",
-  ["g4-ball-physics"] = "2d142677",
-  ["g4-dribbling"] = "498297f3",
-  ["g4-possession-transfer"] = "b2946d7c",
+  ["g1-smoke"] = "5e9c26ab",
+  ["g1-four-player"] = "1ac6df94",
+  ["g2-scroll"] = "ab13b8e5",
+  ["g3-movement"] = "4acd9fe8",
+  ["g3-jump"] = "8e8a4095",
+  ["g4-ball-physics"] = "c01f52d5",
+  ["g4-dribbling"] = "b107736f",
+  ["g4-possession-transfer"] = "28b07ba2",
+  ["g4-smoke"] = "55a1f446",
 }

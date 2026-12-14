@@ -98,12 +98,21 @@ ball.KICK_LOCK = 10
 ball.KICK_RADIUS = 12
 
 -- Dribble control: the ball is controlled through periodic touches, not rigid
--- attachment. CONTROL_RADIUS (px) = max owner-ball distance before control is
--- lost; DRIBBLE_REACH (px) = target lead ahead of the owner; touch cadence per
--- gait (ticks). DOCUMENTED model (dribbling, S1/S2); numbers PROVISIONAL
--- (ESTIMATED). Queue #3.
+-- attachment. CONTROL_RADIUS (px) = max owner-ball EUCLIDEAN distance before
+-- control is lost; DRIBBLE_REACH (px) = EUCLIDEAN target lead ahead of the
+-- owner; touch cadence per gait (ticks). DOCUMENTED model (dribbling, S1/S2);
+-- numbers PROVISIONAL (ESTIMATED). Queue #3.
 ball.CONTROL_RADIUS = 14
 ball.DRIBBLE_REACH = 10
+-- Diagonal lead normalization (review F-01): the lead target is placed at
+-- EUCLIDEAN DRIBBLE_REACH, so a diagonal facing scales each axis by 1/sqrt(2).
+-- Without this, a per-axis reach of 10 puts the diagonal target 14.14 px away
+-- -- outside the 14 px control radius -- and straight diagonal sprint
+-- dribbling inherently drops the ball. 181/256 = 0.70703125 is the Q8.8
+-- approximation of 1/sqrt(2). PROVISIONAL (ESTIMATED); does NOT touch the G3
+-- player movement diagonal factor (movement.DIAG stays the classic per-axis
+-- full-speed model). Queue #3.
+ball.DIAG_LEAD = fx.from_ratio(181, 256)
 ball.TOUCH_PERIOD = { 10, 7, 5 } -- walk / dash / hustle (gait tiers 1..3)
 ball.FOOT_OFF = 6                -- idle ball rest offset ahead of facing (px)
 

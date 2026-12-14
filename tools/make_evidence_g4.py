@@ -139,8 +139,8 @@ def make_gif(path):
 
 def copy_shots():
     keep = ["ball_rest", "dribble_walk", "dribble_dash", "dribble_hustle",
-            "pass", "shot_flight", "ball_bounce", "float_apex", "heel_lift",
-            "jump_ball_apex", "transfer_p2", "tackle_slide"]
+            "dribble_diagonal", "pass", "shot_flight", "ball_bounce", "float_apex",
+            "heel_lift", "jump_ball_apex", "transfer_p2", "tackle_slide"]
     n = 0
     for name in keep:
         src = os.path.join(BUILD, "shots", name + ".png")

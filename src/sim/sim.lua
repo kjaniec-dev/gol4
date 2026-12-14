@@ -18,7 +18,8 @@
 --
 -- G4 ball (src/sim/ball.lua + src/data/ball.lua, PROVISIONAL pending queue #3):
 --   * deterministic free-ball physics: gravity, bounce restitution, ground
---     friction, air drag, bounce->roll->rest, boundary + out-of-play hooks;
+--     friction, air drag, bounce->roll->rest, boundary clamp + first-crossing
+--     out-of-play event (consume_out; set pieces are G5);
 --   * explicit possession: height-aware grounded pickup, deterministic
 --     nearest/lowest-id tie-break, kicker re-acquisition lock, control-radius
 --     loss, direct transfer via the minimal slide-tackle steal;
@@ -243,8 +244,12 @@ end
 --      ball; otherwise nothing.
 --   3. single B intent, same window: shot with ball / on a reachable free
 --      ball; otherwise nothing (shoulder tackle is G8).
--- Kicks/tackles require grounded + action recovery complete. Aerial actions
--- are G9. In G4 training every other player is an opponent (teams are G5+).
+-- Kicks/tackles require grounded + landing recovery complete + action recovery
+-- complete (review F-02: one eligibility contract for every A/B/A+B ball
+-- action, matching the G3 jump's landing gate). Aerial actions are G9. The
+-- slide-tackle steal additionally requires a GROUNDED carrier and a ball at
+-- foot-control height: a grounded slide cannot reach an airborne carrier's
+-- carried ball. In G4 training every other player is an opponent (teams G5+).
 local function can_kick_free(b, p, tick)
   if b.owner ~= 0 or b.z > balldata.PICKUP_MAX_Z then return false end
   if b.lock_player == p.id and (tick - b.lock_tick) <= balldata.KICK_LOCK then
@@ -258,11 +263,18 @@ local function do_pass(world, p, fdx, fdy, tick)
   if b.owner == p.id then
     ballmod.kick(b, p.id, fdx, fdy, balldata.PASS_SPEED, balldata.PASS_VZ, tick)
     p.action, p.action_timer = balldata.ACTION.KICK, balldata.KICK_RECOVER
-  elseif b.owner ~= 0
-      and ballmod.dist2(b.x, b.y, p.x, p.y) <= balldata.radius2(balldata.TACKLE_RANGE) then
+  elseif b.owner ~= 0 then
     -- Minimal slide-tackle steal: direct transfer, no knockdown (G8).
-    ballmod.give(b, p.id)
-    p.action, p.action_timer = balldata.ACTION.SLIDE, balldata.SLIDE_TICKS
+    -- Grounded reach only (review F-02): the carrier must be grounded and the
+    -- ball at foot-control height (same height model as pickup). An airborne
+    -- carrier's carried ball is unreachable; aerial combat is G9.
+    local carrier = world.players[b.owner]
+    if carrier.z == 0 and carrier.vz == 0
+        and b.z <= balldata.PICKUP_MAX_Z
+        and ballmod.dist2(b.x, b.y, p.x, p.y) <= balldata.radius2(balldata.TACKLE_RANGE) then
+      ballmod.give(b, p.id)
+      p.action, p.action_timer = balldata.ACTION.SLIDE, balldata.SLIDE_TICKS
+    end
   elseif can_kick_free(b, p, tick) then
     ballmod.kick(b, p.id, fdx, fdy, balldata.PASS_SPEED, balldata.PASS_VZ, tick)
     p.action, p.action_timer = balldata.ACTION.KICK, balldata.KICK_RECOVER
@@ -299,13 +311,15 @@ local function resolve_actions(world, prev_masks, masks, tick)
     if ab_new then
       -- A+B consumes any pending single-button intents (precedence rule 1).
       p.pend_a, p.pend_b = -1000, -1000
-      if has_ball and grounded then
+      -- Review F-02: context actions obey the same eligibility contract as
+      -- single-button kicks and the G3 jump -- grounded, landing recovery
+      -- complete, action recovery complete. No float/heel-lift/jump-with-ball
+      -- out of a landing crouch or a kick/slide pose.
+      if has_ball and grounded and p.land_timer == 0 and p.action_timer == 0 then
         if dir >= 0 and (p.gait >= movement.GAIT_DASH or dy ~= 0) then
           -- Jump WITH ball (u/d direction, or any direction while dashing):
           -- G3 takeoff, control kept; the ball is carried while airborne.
-          if p.land_timer == 0 then
-            takeoff(p, dir, dx, dy)
-          end
+          takeoff(p, dir, dx, dy)
         elseif dx ~= 0 then
           -- Heel lift: release the ball sideways-up (DOCUMENTED f/b+A+B).
           ballmod.kick(b, p.id, (dx > 0) and 1 or -1, 0,
@@ -321,15 +335,17 @@ local function resolve_actions(world, prev_masks, masks, tick)
     end
 
     -- Single-button intents expire after the combo window (precedence 2/3).
+    -- Review F-02: landing recovery gates kicks too (the crouch is a recovery
+    -- state, same contract as the A+B context actions above).
     if p.pend_a >= 0 and (tick - p.pend_a) >= balldata.AB_WINDOW then
       p.pend_a = -1000
-      if grounded and p.action_timer == 0 then
+      if grounded and p.land_timer == 0 and p.action_timer == 0 then
         do_pass(world, p, fdx, fdy, tick)
       end
     end
     if p.pend_b >= 0 and (tick - p.pend_b) >= balldata.AB_WINDOW then
       p.pend_b = -1000
-      if grounded and p.action_timer == 0 then
+      if grounded and p.land_timer == 0 and p.action_timer == 0 then
         do_shot(world, p, fdx, fdy, tick)
       end
     end

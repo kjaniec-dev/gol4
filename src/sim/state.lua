@@ -37,7 +37,7 @@ end
 function state.serialize(world)
   local movement = require("src.data.movement")
   local lines = {
-    "gol4-state-v5",
+    "gol4-state-v6",
     string.format("tick=%d", world.tick),
     string.format("paused=%d", world.paused and 1 or 0),
     string.format("rng=%d", world.rng.s),
@@ -93,6 +93,13 @@ function state.serialize(world)
   lines[#lines + 1] = string.format("ball.buried=%d", b.buried)
   lines[#lines + 1] = string.format("ball.out_side=%d", b.out_side)
   lines[#lines + 1] = string.format("ball.out_tick=%d", b.out_tick)
+  -- F-03: the full boundary-event record + last-touch identity are
+  -- future-affecting (G5 set pieces consume them) -> canonical.
+  lines[#lines + 1] = string.format("ball.out_x=%d", b.out_x)
+  lines[#lines + 1] = string.format("ball.out_y=%d", b.out_y)
+  lines[#lines + 1] = string.format("ball.out_z=%d", b.out_z)
+  lines[#lines + 1] = string.format("ball.out_player=%d", b.out_player)
+  lines[#lines + 1] = string.format("ball.last_touch=%d", b.last_touch)
   -- G2: the scrolling camera is sim state (deterministic scrolling replays).
   lines[#lines + 1] = string.format("cam.x=%d", world.cam.x)
   lines[#lines + 1] = string.format("cam.y=%d", world.cam.y)

@@ -5,14 +5,15 @@
 -- Model (DOCUMENTED shape, S1/S4/S9/S10; numbers ESTIMATED):
 --   * free ball: fixed-point X/Y/Z, gravity, bounce restitution, ground
 --     friction, air drag, bounce->roll->rest transitions, playable-boundary
---     clamp + out-of-play hook (set pieces are G5);
+--     clamp + first-crossing out-of-play event (set pieces are G5);
 --   * possession: explicit owner; field players control with their FEET
 --     (only keepers catch, S4 — keeper mechanics are G7). Pickup is
 --     height-aware and grounded-only; simultaneous pickup resolves by nearest
 --     distance then lowest player id (deterministic);
---   * dribbling: periodic touches toward a lead point ahead of the owner
---     (cadence per gait), NOT rigid attachment; control is lost when the ball
---     leaves the control radius (sharp turns at speed);
+--   * dribbling: periodic touches toward a lead point at EUCLIDEAN reach ahead
+--     of the owner (cadence per gait; diagonal lead normalized, review F-01),
+--     NOT rigid attachment; control is lost when the ball leaves the control
+--     radius (sharp turns at speed);
 --   * jump-with-ball carries the ball; float/heel-lift release it.
 
 local fx = require("src.sim.fixed")
@@ -45,36 +46,80 @@ function ball.new()
     touch_timer = 0,            -- ticks until the next dribble touch
     lock_player = 0,            -- kicker who cannot re-acquire until lock expires
     lock_tick = -1000,
+    last_touch = 0,             -- last player to touch the ball (0 = none)
     -- Environmental hooks (G11/G12): canonical flags, no G4 mechanics.
     wet = balldata.WET_DEFAULT,
     electrified = balldata.ELECTRIFIED_DEFAULT,
     buried = balldata.BURIED_DEFAULT,
-    -- Out-of-play hook (G5 set pieces consume this).
+    -- Out-of-play boundary event (G5 set pieces consume this; review F-03).
+    -- The FIRST free-ball crossing is recorded and kept until consume_out();
+    -- later contacts never overwrite it. out_x/out_y are the clamped crossing
+    -- position, out_z the elevation at the crossing tick, out_player the
+    -- last-touch identity. All fields are canonical (future-affecting).
     out_side = balldata.OUT.NONE,
     out_tick = -1000,
+    out_x = 0,
+    out_y = 0,
+    out_z = 0,
+    out_player = 0,
   }
 end
 
--- Clamp a free ball to the playable rectangle; record the out-of-play hook.
--- PROVISIONAL boundary behavior (wall-stop) until G5 rules: the hook, not the
--- stop, is the milestone deliverable.
+-- Clamp a free ball to the playable rectangle; record the FIRST boundary
+-- crossing as a pending out-of-play event (review F-03). PROVISIONAL boundary
+-- behavior (wall-stop) until G5 rules: the event contract, not the stop, is
+-- the milestone deliverable. A pending event is never overwritten by later
+-- contacts; only consume_out() clears it. Simultaneous corner crossings
+-- resolve deterministically to the goal-line side (x axis checked first) --
+-- a PROVISIONAL resolution rule; G5 may refine it using out_player.
 local function clamp_free(b, tick)
+  local side = balldata.OUT.NONE
   if b.x < X_MIN then
     b.x, b.vx = X_MIN, 0
-    b.out_side, b.out_tick = balldata.OUT.LEFT, tick
+    side = balldata.OUT.LEFT
   elseif b.x > X_MAX then
     b.x, b.vx = X_MAX, 0
-    b.out_side, b.out_tick = balldata.OUT.RIGHT, tick
+    side = balldata.OUT.RIGHT
   end
   if b.y < Y_MIN then
     b.y, b.vy = Y_MIN, 0
-    b.out_side, b.out_tick = balldata.OUT.FAR, tick
+    if side == balldata.OUT.NONE then side = balldata.OUT.FAR end
   elseif b.y > Y_MAX then
     b.y, b.vy = Y_MAX, 0
-    b.out_side, b.out_tick = balldata.OUT.NEAR, tick
+    if side == balldata.OUT.NONE then side = balldata.OUT.NEAR end
+  end
+  if side ~= balldata.OUT.NONE and b.out_side == balldata.OUT.NONE then
+    b.out_side, b.out_tick = side, tick
+    b.out_x, b.out_y, b.out_z = b.x, b.y, b.z
+    b.out_player = b.last_touch
   end
 end
 
+-- Consume the pending out-of-play event (G5 set-piece placement). Returns
+-- { side, tick, x, y, z, player } with the recorded crossing data, or nil when
+-- nothing is pending, and resets the hook so the next crossing records a fresh
+-- event. This is the ONLY way a pending event is cleared (review F-03: no
+-- accidental overwrite, no silent loss before consumption).
+function ball.consume_out(b)
+  if b.out_side == balldata.OUT.NONE then return nil end
+  local ev = {
+    side = b.out_side,
+    tick = b.out_tick,
+    x = b.out_x,
+    y = b.out_y,
+    z = b.out_z,
+    player = b.out_player,
+  }
+  b.out_side, b.out_tick = balldata.OUT.NONE, -1000
+  b.out_x, b.out_y, b.out_z = 0, 0, 0
+  b.out_player = 0
+  return ev
+end
+
+-- Possessed ball: clamp to the playable rectangle WITHOUT recording a boundary
+-- event. Whether a carrier can dribble the ball out of play is a G5 rules
+-- decision (original behavior UNKNOWN); the G4 contract covers free-ball
+-- crossings only. A pending free-ball event is untouched while the ball is held.
 local function clamp_held(b)
   b.x = fx.clamp(b.x, X_MIN, X_MAX)
   b.y = fx.clamp(b.y, Y_MIN, Y_MAX)
@@ -131,6 +176,7 @@ function ball.kick(b, kicker, dx, dy, speed, vz, tick)
   b.owner = 0
   b.lock_player = kicker
   b.lock_tick = tick
+  b.last_touch = kicker
   b.touch_timer = 0
   b.state = (vz ~= 0 or b.z > 0) and balldata.STATE.FLY or balldata.STATE.ROLL
 end
@@ -142,6 +188,7 @@ function ball.give(b, player_id)
   b.touch_timer = 0
   b.lock_player = 0
   b.lock_tick = -1000
+  b.last_touch = player_id
 end
 
 -- Height-aware, grounded-only pickup eligibility for one player.
@@ -222,15 +269,22 @@ function ball.step_held(b, p, _tick)
     local gait = p.gait >= movement.GAIT_WALK and p.gait or movement.GAIT_WALK
     local period = balldata.TOUCH_PERIOD[gait] or balldata.TOUCH_PERIOD[1]
     local dx, dy = balldata.face_dir(p.face)
-    -- Touch toward a lead point DRIBBLE_REACH ahead of the owner: velocity =
+    -- Touch toward a lead point at EUCLIDEAN DRIBBLE_REACH ahead of the owner
+    -- (review F-01): diagonal facings scale each axis by DIAG_LEAD ~ 1/sqrt(2)
+    -- so the target stays inside the Euclidean control radius. Velocity =
     -- owner velocity + (target - ball) / period. The ball stays ahead but
     -- inside the control radius; friction between touches shrinks the lead.
-    local tx = p.x + dx * balldata.DRIBBLE_REACH * fx.SCALE
-    local ty = p.y + dy * balldata.DRIBBLE_REACH * fx.SCALE
+    local reach = balldata.DRIBBLE_REACH * fx.SCALE
+    if dx ~= 0 and dy ~= 0 then
+      reach = fx.mul(reach, balldata.DIAG_LEAD)
+    end
+    local tx = p.x + dx * reach
+    local ty = p.y + dy * reach
     local per = fx.from_int(period)
     b.vx = p.vx + fx.div(tx - b.x, per)
     b.vy = p.vy + fx.div(ty - b.y, per)
     b.touch_timer = period
+    b.last_touch = p.id
   end
   -- Ground roll between touches (friction + boundary).
   b.vx = movement.approach(b.vx, 0, balldata.ROLL_FRICTION)

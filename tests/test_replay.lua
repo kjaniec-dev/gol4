@@ -17,6 +17,7 @@ end
 
 local scenarios = {
   require("src.smoke"),
+  require("src.smoke_g4"),
   require("tests.replays.four_player"),
   require("tests.replays.scroll"),
   require("tests.replays.movement"),

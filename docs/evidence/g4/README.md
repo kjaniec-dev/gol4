@@ -23,6 +23,7 @@ Reproduce:
 | `dribble_walk.png` | walking with the ball led ahead (touch control, not rigid attachment) |
 | `dribble_dash.png` | double-tap dash dribble (shorter touch cadence) |
 | `dribble_hustle.png` | chained double-tap hustle dribble |
+| `dribble_diagonal.png` | F-01 evidence: sustained diagonal hustle dribble keeps possession (Euclidean lead inside the control radius) |
 | `pass.png` | basic pass (A): ball rolling free, kicker in follow-through pose |
 | `shot_flight.png` | basic shot (B): ball in low ballistic flight, shadow on the pitch, HUD `free ball (fly)` |
 | `ball_bounce.png` | ball at the first rebound apex after a float (player stepped away so it bounces freely) |
@@ -38,8 +39,10 @@ Reproduce:
   presentation-only blue tint (the sim `wet` flag is a G11/G12 hook with no G4 mechanics).
 - The ground shadow stays on the pitch while the sprite lifts with Z; depth ordering and the
   camera use the ball's **ground** position, so elevation never changes draw order.
-- Dribbling is periodic touches toward a lead point ahead of the carrier (cadence per gait), not
-  rigid attachment; control is lost if the ball leaves the control radius (sharp turns at speed).
+- Dribbling is periodic touches toward a lead point at EUCLIDEAN reach ahead of the carrier (cadence
+  per gait; diagonal facings scale each axis by ~1/√2 so the target stays inside the control radius —
+  review F-01), not rigid attachment; control is lost if the ball leaves the control radius (sharp
+  turns at speed).
 - A+B precedence: a single A/B press is delayed `AB_WINDOW` ticks so a staggered second button
   resolves as A+B (float/lift/jump-with-ball), never as separate pass+shot. Without possession,
   A+B remains exactly the G3 jump.
@@ -51,3 +54,6 @@ Reproduce:
   The G2 pitch/camera/goal rendering, Retina fixes and G3 directional sprite set are preserved.
 - Sprite canvas stays the G2-approved 16×24; ball 8×8 and all frame counts/cadences are ESTIMATED,
   pending measurement queue #3/#9.
+- **Review remediation (2026-12-14):** all pre-existing evidence files regenerated **byte-identical**
+  after the F-01/F-02/F-03 fixes (their scenarios are cardinal dribbles / ungated action paths);
+  `dribble_diagonal.png` is new evidence for the F-01 diagonal-lead fix.

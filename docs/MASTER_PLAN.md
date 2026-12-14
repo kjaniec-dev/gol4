@@ -468,3 +468,32 @@ New `g4-ball-physics`/`g4-dribbling`/`g4-possession-transfer` golden replays; 34
 Playable keyboard-only test scene with deterministic reset (R) and 2-player training toggle (T).
 Visual evidence: `docs/evidence/g4/`. No match lifecycle, scoring, AI, keepers, advanced combat,
 special shots, or surface/weather systems (G5+). Draft PR; awaiting review + owner approval.
+
+**G4 review remediation (2026-12-14, PR #5, CHANGES REQUESTED → addressed):** narrow fixes within G4
+scope; core architecture, canonical state, basic possession, ball art and milestone scope accepted by
+review. **F-01** diagonal dribble control: the lead target is now placed at EUCLIDEAN `DRIBBLE_REACH`
+(diagonal axes scaled by `DIAG_LEAD = 181/256 ≈ 1/√2`, PROVISIONAL) — the per-axis reach previously put
+the diagonal target 14.14 px away, outside the 14 px Euclidean control radius, so straight diagonal
+dash/hustle dribbling inherently dropped the ball (reproduced in-sim: loss at tick 17–18). Regression
+matrix asserts per-tick possession + distance for all 8 directions × walk/dash/hustle; sharp-turn loss
+at speed preserved; G3 movement (incl. `movement.DIAG = 1`) untouched. **F-02** action eligibility:
+grounded slide steal now requires a grounded carrier + ball at foot-control height (no stealing an
+airborne carrier's carried ball); every A/B/A+B ball action obeys one contract — grounded + landing
+recovery complete + action recovery complete (float/heel-lift/jump-with-ball no longer bypass the
+crouch or kick/slide pose). Ordinary grounded tackle preserved; no aerial combat (G9). **F-03**
+out-of-play contract for G5: first free-ball crossing recorded deterministically (side, clamped
+position, elevation, tick, last-touch player); pending event never overwritten/silently lost;
+`consume_out()` explicit reset; corner crossings resolve to the goal-line side (PROVISIONAL); all
+fields canonical (serialization v5→v6). No scoring/throw-ins/corners/rules (G5). **CI:** macOS moved
+to the standard GitHub-hosted `macos-15-intel` runner (arm64 capacity never acquired a runner);
+headless jobs split per platform so the Linux LÖVE smoke depends only on Linux headless and the
+Linux/Windows hash comparison runs independently of macOS; the full cross-platform comparison is
+reported separately and requires every expected hash artifact (missing/cancelled/skipped ≠ PASS;
+macOS unavailability reported as an infrastructure blocker for owner native Apple Silicon acceptance).
+New `g4-smoke` runtime replay (pickup, walk/dash/hustle + diagonal dribble, pass reception, slide
+steal, jump-with-ball, float, shot + boundary out event, re-acquire) gated headless ↔ LÖVE on every
+platform; screenshot artifact renamed `g4-screenshots`. Goldens regenerated for the v6 serialization
+ONLY — all eight committed replays verified behaviorally byte-identical (strip v6 → exact v5 hash);
+the F-01 fix changes the g4-dribbling mid-trace (ticks 162–211) but its final rest state converges.
+393 headless tests; existing visual evidence byte-identical + new `dribble_diagonal.png` (F-01).
+Still Draft; no G5.

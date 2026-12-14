@@ -1,9 +1,10 @@
--- G3 screenshot scenarios (render-side evidence). Shared by `love . --shots`
+-- Screenshot scenarios (render-side evidence). Shared by `love . --shots`
 -- (main.lua) which renders each scenario and writes a PNG to $GOL4_SHOTS_OUT
 -- (default build/shots). Each entry: window size, sim ticks, input events.
 -- The camera/player reach their pose by actually running the deterministic sim.
 -- G2 framing scenarios are retained (dash traversals so they still reach the
--- goals with the slower provisional walk) plus G3 movement/jump evidence.
+-- goals with the slower provisional walk) plus G3 movement/jump and G4 ball
+-- evidence.
 local input = require("src.sim.input")
 
 local RIGHT = input.mask({ "right" })
@@ -95,6 +96,13 @@ return {
     { tick = 45, player = 1, mask = RIGHT }, { tick = 47, player = 1, mask = 0 },
     { tick = 49, player = 1, mask = RIGHT }, { tick = 51, player = 1, mask = 0 },
     { tick = 53, player = 1, mask = RIGHT } } },
+  -- F-01 evidence: sustained DIAGONAL hustle dribble keeps possession (the
+  -- lead target is Euclidean, inside the control radius on every axis pair).
+  { name = "dribble_diagonal", w = 768, h = 720, players = 1, ticks = 85, events = {
+    { tick = 1, player = 1, mask = UP }, { tick = 30, player = 1, mask = 0 },
+    { tick = 45, player = 1, mask = RIGHT + DOWN }, { tick = 47, player = 1, mask = 0 },
+    { tick = 49, player = 1, mask = RIGHT + DOWN }, { tick = 51, player = 1, mask = 0 },
+    { tick = 53, player = 1, mask = RIGHT + DOWN } } },
   { name = "pass", w = 768, h = 720, players = 1, ticks = 46, events = {
     { tick = 1, player = 1, mask = UP }, { tick = 30, player = 1, mask = RIGHT },
     { tick = 40, player = 1, mask = RIGHT + A }, { tick = 41, player = 1, mask = RIGHT } } },

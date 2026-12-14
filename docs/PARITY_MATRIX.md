@@ -41,7 +41,7 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 | P-03 | Coordinate system / axes / depth model | S1 gallery (stills) | DOCUMENTED | Medium | G2 | Provisional (G2: world↔screen projection + perspective lean screenshot-measured; origin/axes unmeasured) |
 | P-04 | Camera scroll logic & clamping | S14,S1 gallery | UNKNOWN | Low | G2 | Provisional (G2: dead-zone follow + clamp implemented & replay-tested; logic/speed Blocked on measurement) |
 | P-05 | Native render target 256×240 | hardware,S1 gallery | DOCUMENTED | Medium | G1,G2 | Provisional (256×240 integer-scaled canvas; screenshot-measured full frame; confirm by emulator) |
-| P-06 | Boundaries / throw-in / corner geometry | S7,S1 gallery | UNKNOWN | Low | G2,G5 | Provisional (G2: playable goal-line box + clamping; throw-in/corner geometry G5, Blocked) |
+| P-06 | Boundaries / throw-in / corner geometry | S7,S1 gallery | UNKNOWN | Low | G2,G5 | Provisional (G2: playable goal-line box + clamping; G4 F-03: deterministic first-crossing boundary-event contract for G5; throw-in/corner geometry G5, Blocked) |
 
 ## 3. Movement
 
@@ -105,7 +105,7 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 
 | ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
 |---|---|---|---|---|---|---|
-| CB-01 | Slide tackle steals ball | S4,S9 | DOCUMENTED | High | G8 (min G4) | Provisional (G4: minimal direct-transfer steal, no knockdown; full combat G8) |
+| CB-01 | Slide tackle steals ball | S4,S9 | DOCUMENTED | High | G8 (min G4) | Provisional (G4: minimal direct-transfer steal, grounded carrier + foot-height ball only (F-02), no knockdown; full combat G8) |
 | CB-02 | Shoulder/elbow tackle; strength decides | S4,S2 | DOCUMENTED | High | G8 | Not started |
 | CB-03 | Drop kick (Jump+A) | S4 | DOCUMENTED | Medium | G8 | Not started |
 | CB-04 | Knockdown/stun + recovery (few seconds) | S7,S4 | DOCUMENTED | Medium | G8 | Not started |
@@ -345,3 +345,52 @@ New `g4-ball-physics` / `g4-dribbling` / `g4-possession-transfer` replays added;
 independently re-verified with exact-integer Python. G3 movement is unchanged when the player has no
 ball. Evidence: `docs/evidence/g4/` (ball rolling contact sheet, action poses, dribble/pass/shot/
 flight/bounce/float/heel-lift/jump-with-ball/transfer/tackle screenshots, gameplay GIF).
+
+**G4 review remediation (2026-12-14, PR #5):** independent review returned CHANGES REQUESTED; the
+core ball architecture, canonical state, basic possession, original ball art and G4 scope were
+accepted. The following narrow corrections were made within G4 scope (no asset redesign, no G5 work):
+- **F-01 (P1)** diagonal dribbling control: `DRIBBLE_REACH` is now a EUCLIDEAN lead — diagonal touch
+  targets scale each axis by `DIAG_LEAD = 181/256 ≈ 1/√2` (PROVISIONAL/ESTIMATED, queue #3). The
+  per-axis reach previously placed the diagonal target 14.14 px ahead, outside the 14 px Euclidean
+  `CONTROL_RADIUS`, so ordinary straight diagonal dash/hustle dribbling inherently lost possession
+  (reproduced in the actual sim: loss at tick 17–18 without turns or opponents). New regression matrix
+  asserts **per-tick possession retention and owner-ball distance** for all 8 directions ×
+  walk/dash/hustle through the real simulation; sharp-turn control loss at speed is preserved; the
+  approved G3 movement model (incl. provisional `movement.DIAG = 1`) is unchanged.
+- **F-02 (P2)** action eligibility consistency: the minimal slide-tackle steal now requires a
+  **grounded carrier** and a ball at foot-control height (z ≤ `PICKUP_MAX_Z`) — a grounded slide
+  cannot steal an airborne carrier's carried ball. All A/B/A+B ball actions (pass, shot, first touch,
+  float, heel lift, jump-with-ball, steal) share one eligibility contract: grounded + landing
+  recovery complete + action recovery complete. Ordinary grounded tackle behavior preserved; no
+  aerial combat or advanced tackling (G8/G9). Focused regressions added.
+- **F-03 (P2)** reliable out-of-play contract for G5: the FIRST free-ball boundary crossing is
+  recorded deterministically with side, clamped crossing position, elevation, tick and last-touch
+  player identity (`out_x/out_y/out_z/out_player`, `last_touch`); a pending event is never
+  overwritten or silently lost before consumption; `ball.consume_out()` defines explicit
+  consumption/reset semantics; simultaneous corner crossings resolve to the goal-line side
+  (PROVISIONAL rule, G5 may refine via last-touch). Possessed-ball clamping records no event
+  (carrier-dribble-out is a G5 rules decision, original UNKNOWN). All event fields are canonical:
+  serialization **v5→v6**. No scoring/throw-ins/corners/match rules implemented (G5).
+- **CI** macOS dependency removed from the critical path: the headless matrix is split into
+  per-platform jobs; macOS tries the standard GitHub-hosted `macos-15-intel` runner (the arm64
+  `macos-latest` queue repeatedly never acquired a runner — confirmed infrastructure issue, zero
+  executed steps). The Linux LÖVE smoke depends only on the Linux headless result; the Linux/Windows
+  hash comparison runs independently of macOS availability; the full cross-platform comparison is
+  separately reported and explicitly requires every expected hash artifact — missing/cancelled/
+  skipped evidence is never reported as success, and macOS unavailability is reported as an
+  infrastructure blocker (owner runs exact-HEAD native Apple Silicon acceptance; any CI exception
+  needs explicit owner approval). A new representative `g4-smoke` runtime replay (ball actions +
+  possession, incl. diagonal dribble and a boundary out event) is gated headless ↔ LÖVE alongside
+  the G1 smoke; the stale `g2-screenshots` artifact is renamed `g4-screenshots`. GitHub-hosted
+  runners only.
+All corrections remain DOCUMENTED-character / ESTIMATED-quantities; **no parity claimed, nothing
+VERIFIED** (no emulator run). Canonical v6 goldens regenerated for the serialization change ONLY:
+all eight committed replays verified behaviorally byte-identical (stripping the v6 additions
+reproduces each G4 v5 hash exactly; independently re-verified with exact-integer Python). The F-01
+fix changes the `g4-dribbling` mid-trace (ticks 162–211, diagonal lane shift now controlled) but its
+final rest state converges, so its v5 hash was already unchanged; the F-02 gates never fire in any
+committed replay. Goldens: g1-smoke `5e9c26ab`, g1-four-player `1ac6df94`, g2-scroll `ab13b8e5`
+(camera trace unchanged), g3-movement `4acd9fe8`, g3-jump `8e8a4095`, g4-ball-physics `c01f52d5`,
+g4-dribbling `b107736f`, g4-possession-transfer `28b07ba2`, g4-smoke `55a1f446`. 393 headless tests.
+Existing visual evidence byte-identical after regeneration; new `dribble_diagonal.png` evidences the
+F-01 fix. Evidence: `docs/evidence/g4/`.
