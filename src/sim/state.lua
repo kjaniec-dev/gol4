@@ -37,18 +37,47 @@ end
 function state.serialize(world)
   local movement = require("src.data.movement")
   local lines = {
-    "gol4-state-v6",
+    "gol4-state-v7",
     string.format("tick=%d", world.tick),
     string.format("paused=%d", world.paused and 1 or 0),
     string.format("rng=%d", world.rng.s),
+    -- G5: controller slots are separate from entity ids; the controlled entity
+    -- and the match state machine are future-affecting -> canonical.
+    string.format("controllers=%d", world.controllers),
+    string.format("controlled=%d", world.controlled),
     string.format("players=%d", #world.players),
   }
+  if world.match then
+    local m = world.match
+    lines[#lines + 1] = "match=1"
+    lines[#lines + 1] = string.format("m.phase=%d", m.phase)
+    lines[#lines + 1] = string.format("m.timer=%d", m.phase_timer)
+    lines[#lines + 1] = string.format("m.half=%d", m.half)
+    lines[#lines + 1] = string.format("m.clock=%d", m.clock)
+    lines[#lines + 1] = string.format("m.score1=%d", m.score[1])
+    lines[#lines + 1] = string.format("m.score2=%d", m.score[2])
+    lines[#lines + 1] = string.format("m.hg1=%d", m.half_goals[1])
+    lines[#lines + 1] = string.format("m.hg2=%d", m.half_goals[2])
+    lines[#lines + 1] = string.format("m.restart=%d", m.restart)
+    lines[#lines + 1] = string.format("m.rteam=%d", m.restart_team)
+    lines[#lines + 1] = string.format("m.rx=%d", m.restart_x)
+    lines[#lines + 1] = string.format("m.ry=%d", m.restart_y)
+    lines[#lines + 1] = string.format("m.rtaker=%d", m.restart_taker)
+    lines[#lines + 1] = string.format("m.kick=%d", m.kick_team)
+    lines[#lines + 1] = string.format("m.lg_team=%d", m.last_goal.team)
+    lines[#lines + 1] = string.format("m.lg_player=%d", m.last_goal.player)
+    lines[#lines + 1] = string.format("m.lg_own=%d", m.last_goal.own and 1 or 0)
+    lines[#lines + 1] = string.format("m.result=%d", m.result)
+    lines[#lines + 1] = string.format("m.pk=%d", m.pk_hook and 1 or 0)
+    lines[#lines + 1] = string.format("m.switch=%d", m.switch_tick)
+    lines[#lines + 1] = string.format("m.atk1=%d", m.attack[1])
+    lines[#lines + 1] = string.format("m.atk2=%d", m.attack[2])
+  else
+    lines[#lines + 1] = "match=0"
+  end
   for _, p in ipairs(world.players) do -- id-ascending, deterministic
     lines[#lines + 1] = string.format("p%d.x=%d", p.id, p.x)
     lines[#lines + 1] = string.format("p%d.y=%d", p.id, p.y)
-    -- G3: movement is canonical sim state (deterministic movement/jump replays).
-    -- Ground position (x,y) is independent of elevation (z). Render-only previous
-    -- positions (px,py,pz) are derived and intentionally excluded.
     lines[#lines + 1] = string.format("p%d.z=%d", p.id, p.z)
     lines[#lines + 1] = string.format("p%d.vx=%d", p.id, p.vx)
     lines[#lines + 1] = string.format("p%d.vy=%d", p.id, p.vy)
@@ -58,24 +87,34 @@ function state.serialize(world)
     lines[#lines + 1] = string.format("p%d.state=%d", p.id, p.state)
     lines[#lines + 1] = string.format("p%d.tap_dir=%d", p.id, p.tap_dir)
     lines[#lines + 1] = string.format("p%d.tap_tick=%d", p.id, p.tap_tick)
-    -- F-03: idle-decay reference tick is future-affecting (gait reset) -> canonical.
     lines[#lines + 1] = string.format("p%d.last_dir=%d", p.id, p.last_dir_tick)
     lines[#lines + 1] = string.format("p%d.land=%d", p.id, p.land_timer)
     lines[#lines + 1] = string.format("p%d.mask=%d", p.id, p.mask)
-    -- F-01: run_rank drives speed and is settable via sim.new(opts.ranks); it is
-    -- future-affecting state and must be hashed (stable integer code A-D -> 1-4).
     lines[#lines + 1] = string.format("p%d.rank=%d", p.id, movement.RANK_CODE[p.run_rank])
-    -- G4: action intent + pose timers are future-affecting (pending single
-    -- A/B presses fire after AB_WINDOW; action_timer gates re-kick) -> canonical.
     lines[#lines + 1] = string.format("p%d.pend_a=%d", p.id, p.pend_a)
     lines[#lines + 1] = string.format("p%d.pend_b=%d", p.id, p.pend_b)
     lines[#lines + 1] = string.format("p%d.action=%d", p.id, p.action)
     lines[#lines + 1] = string.format("p%d.act_timer=%d", p.id, p.action_timer)
+    -- G5: team ownership / role / keeper flag, formation anchor, AI state and
+    -- combat timers are all future-affecting -> canonical. Render-only previous
+    -- positions (px,py,pz) and identity strings (name/number/kit) are excluded.
+    lines[#lines + 1] = string.format("p%d.team=%d", p.id, p.team)
+    lines[#lines + 1] = string.format("p%d.slot=%d", p.id, p.slot)
+    lines[#lines + 1] = string.format("p%d.gk=%d", p.id, p.is_gk and 1 or 0)
+    lines[#lines + 1] = string.format("p%d.power=%d", p.id, p.power)
+    lines[#lines + 1] = string.format("p%d.home_x=%d", p.id, p.home_x)
+    lines[#lines + 1] = string.format("p%d.home_y=%d", p.id, p.home_y)
+    lines[#lines + 1] = string.format("p%d.atk=%d", p.id, p.attack_dir)
+    lines[#lines + 1] = string.format("p%d.ai_mask=%d", p.id, p.ai_mask)
+    lines[#lines + 1] = string.format("p%d.ai_tx=%d", p.id, p.ai_tx)
+    lines[#lines + 1] = string.format("p%d.ai_ty=%d", p.id, p.ai_ty)
+    lines[#lines + 1] = string.format("p%d.ai_decide=%d", p.id, p.ai_decide)
+    lines[#lines + 1] = string.format("p%d.ai_rel=%d", p.id, p.ai_rel)
+    lines[#lines + 1] = string.format("p%d.ai_hold=%d", p.id, p.ai_hold)
+    lines[#lines + 1] = string.format("p%d.ai_action=%d", p.id, p.ai_action)
+    lines[#lines + 1] = string.format("p%d.down=%d", p.id, p.down_timer)
+    lines[#lines + 1] = string.format("p%d.getup=%d", p.id, p.getup_timer)
   end
-  -- G4: every future-affecting ball field is canonical. Render-only previous
-  -- positions (px,py,pz) are derived and intentionally excluded. The wet /
-  -- electrified / buried flags are G11/G12 hooks (no G4 mechanics) but are
-  -- hashed so future systems cannot silently diverge replays.
   local b = world.ball
   lines[#lines + 1] = string.format("ball.x=%d", b.x)
   lines[#lines + 1] = string.format("ball.y=%d", b.y)
@@ -93,14 +132,17 @@ function state.serialize(world)
   lines[#lines + 1] = string.format("ball.buried=%d", b.buried)
   lines[#lines + 1] = string.format("ball.out_side=%d", b.out_side)
   lines[#lines + 1] = string.format("ball.out_tick=%d", b.out_tick)
-  -- F-03: the full boundary-event record + last-touch identity are
-  -- future-affecting (G5 set pieces consume them) -> canonical.
   lines[#lines + 1] = string.format("ball.out_x=%d", b.out_x)
   lines[#lines + 1] = string.format("ball.out_y=%d", b.out_y)
   lines[#lines + 1] = string.format("ball.out_z=%d", b.out_z)
   lines[#lines + 1] = string.format("ball.out_player=%d", b.out_player)
   lines[#lines + 1] = string.format("ball.last_touch=%d", b.last_touch)
-  -- G2: the scrolling camera is sim state (deterministic scrolling replays).
+  -- G5: swept goal-line crossing record (goal-mouth / crossbar test) is
+  -- future-affecting (the match rules consume it) -> canonical.
+  lines[#lines + 1] = string.format("ball.line_side=%d", b.line_side)
+  lines[#lines + 1] = string.format("ball.line_tick=%d", b.line_tick)
+  lines[#lines + 1] = string.format("ball.line_y=%d", b.line_y)
+  lines[#lines + 1] = string.format("ball.line_z=%d", b.line_z)
   lines[#lines + 1] = string.format("cam.x=%d", world.cam.x)
   lines[#lines + 1] = string.format("cam.y=%d", world.cam.y)
   return table.concat(lines, "\n") .. "\n"

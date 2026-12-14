@@ -27,6 +27,8 @@ local current
 local smoke
 local shots
 local gif
+local g5shots
+local g5gif
 
 local function set_scene(name)
   current = scenes[name]
@@ -40,7 +42,7 @@ end
 -- smoke (ball actions + possession) adds a second, separately compared hash.
 local function smoke_start(s, sc)
   s.scenario = sc
-  s.world = sim.new({ seed = sc.seed, players = sc.players })
+  s.world = sim.from_scenario(sc)
   s.tl = input.timeline(sc.ticks, sc.players, sc.events)
   s.t = 0
 end
@@ -48,6 +50,8 @@ end
 local function smoke_out_path(name)
   if name == "g4-smoke" then
     return os.getenv("GOL4_SMOKE_G4_OUT") or "smoke_hash_g4.txt"
+  elseif name == "g5-smoke" then
+    return os.getenv("GOL4_SMOKE_G5_OUT") or "smoke_hash_g5.txt"
   end
   return os.getenv("GOL4_SMOKE_OUT") or "smoke_hash.txt"
 end
@@ -58,7 +62,7 @@ function love.load(args)
   audio.init()
   for _, a in ipairs(args or {}) do
     if a == "--smoke" then
-      smoke = { list = { require("src.smoke"), require("src.smoke_g4") }, idx = 1 }
+      smoke = { list = { require("src.smoke"), require("src.smoke_g4"), require("src.smoke_g5") }, idx = 1 }
       smoke_start(smoke, smoke.list[1])
     elseif a == "--shots" then
       shots = { list = require("tools.shots"), idx = 1, phase = "setup" }
@@ -67,6 +71,16 @@ function love.load(args)
       gif = {
         sc = sc,
         world = sim.new({ seed = sc.seed, players = sc.players }),
+        tl = input.timeline(sc.ticks, sc.players, sc.events),
+        t = 0, frame = 0, capture = false,
+      }
+    elseif a == "--g5shots" then
+      g5shots = { list = require("tools.g5_shots"), idx = 1, phase = "setup" }
+    elseif a == "--g5gif" then
+      local sc = require("tools.gif_g5")
+      g5gif = {
+        sc = sc,
+        world = sim.from_scenario(sc),
         tl = input.timeline(sc.ticks, sc.players, sc.events),
         t = 0, frame = 0, capture = false,
       }
@@ -112,6 +126,38 @@ local function shots_capture()
   shots.phase = "wait"
 end
 
+-- G5 match evidence capture: build a MATCH world, run to the capture tick, present.
+local function g5shots_update()
+  local s = g5shots.list[g5shots.idx]
+  if not s then
+    love.event.quit(0)
+    return
+  end
+  if g5shots.phase == "setup" then
+    love.window.setMode(s.w, s.h, { resizable = true, highdpi = true })
+    g5shots.world = sim.new({ match = true, seed = s.seed, controllers = 1 })
+    local tl = input.timeline(s.ticks, 1, s.events)
+    for t = 1, s.ticks do
+      sim.step(g5shots.world, tl[t])
+    end
+    g5shots.phase = "draw"
+  elseif g5shots.phase == "next" then
+    g5shots.idx = g5shots.idx + 1
+    g5shots.phase = "setup"
+  end
+end
+
+local function g5shots_capture()
+  -- Synchronous canvas readback (robust under xvfb; no async callback). Called
+  -- from love.draw right after the match is presented into the canvas.
+  local s = g5shots.list[g5shots.idx]
+  local dir = os.getenv("GOL4_SHOTS_OUT") or "build/shots"
+  local f = assert(io.open(dir .. "/" .. s.name .. ".png", "wb"))
+  f:write(screen.capture_png())
+  f:close()
+  g5shots.phase = "next"
+end
+
 function love.update(dt)
   if gif then
     -- Step one sim tick per frame and flag a capture; deterministic, no wall clock.
@@ -126,8 +172,24 @@ function love.update(dt)
     end
     return
   end
+  if g5gif then
+    if g5gif.t < g5gif.sc.ticks then
+      g5gif.t = g5gif.t + 1
+      sim.step(g5gif.world, g5gif.tl[g5gif.t])
+      if g5gif.t % (g5gif.sc.stride or 1) == 0 then
+        g5gif.capture = true
+      end
+    else
+      love.event.quit(0)
+    end
+    return
+  end
   if shots then
     shots_update()
+    return
+  end
+  if g5shots then
+    g5shots_update()
     return
   end
   if smoke then
@@ -172,9 +234,23 @@ function love.draw()
       f:write(screen.capture_png())
       f:close()
     end
+  elseif g5gif then
+    draw.match(g5gif.world, 1)
+    if g5gif.capture then
+      g5gif.capture = false
+      g5gif.frame = g5gif.frame + 1
+      local dir = os.getenv("GOL4_GIF_OUT") or "build/gif_g5"
+      local f = assert(io.open(string.format("%s/frame_%04d.png", dir, g5gif.frame), "wb"))
+      f:write(screen.capture_png())
+      f:close()
+    end
   elseif shots then
     if shots.world then
       draw.match(shots.world, 1)
+    end
+  elseif g5shots then
+    if g5shots.world then
+      draw.match(g5shots.world, 1)
     end
   elseif smoke then
     draw.match(smoke.world, 1)
@@ -184,6 +260,9 @@ function love.draw()
   screen.end_frame()
   if shots and shots.phase == "draw" then
     shots_capture()
+  end
+  if g5shots and g5shots.phase == "draw" then
+    g5shots_capture()
   end
 end
 

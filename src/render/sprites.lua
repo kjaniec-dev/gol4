@@ -38,12 +38,14 @@ sprites.PALETTE = {
   m = { 0.80, 0.50, 0.35 },
 }
 
--- Per-player kit overrides (shirt/shorts/socks), echoing the G1/G2 colour
--- identities so local players stay distinguishable.
+-- Per-kit colours (shirt/shorts/socks). G5 match kits: 1 = Nekketsu (white/red),
+-- 2 = Korea (red/white), 3 = goalkeeper (green, distinct from both teams),
+-- 4 = spare local-player kit. Original placeholders; G13 may refine. Training
+-- entities use kit = id, so the G1-G4 local-player identities are preserved.
 sprites.KITS = {
   { j = { 0.95, 0.95, 0.95 }, k = { 0.80, 0.15, 0.15 }, c = { 0.95, 0.95, 0.95 } },
   { j = { 0.85, 0.20, 0.20 }, k = { 0.95, 0.95, 0.95 }, c = { 0.85, 0.20, 0.20 } },
-  { j = { 0.25, 0.50, 0.90 }, k = { 0.95, 0.95, 0.95 }, c = { 0.25, 0.50, 0.90 } },
+  { j = { 0.20, 0.70, 0.35 }, k = { 0.10, 0.40, 0.20 }, c = { 0.95, 0.85, 0.20 } },
   { j = { 0.95, 0.80, 0.25 }, k = { 0.20, 0.20, 0.25 }, c = { 0.95, 0.80, 0.25 } },
 }
 
@@ -422,6 +424,39 @@ sprites.POSES = {
 -- Representative front-idle sprite (G2 compat; test_sprites checks this map).
 sprites.PLAYER = sprites.POSES.front.idle[1]
 
+-- G5 minimal knockdown pose: a player lying on the ground (view-independent).
+-- Original clean-room art; full combat/get-up animation is G8/G19. Get-up reuses
+-- the landing crouch (land). PROVISIONAL character.
+local DOWN_MAP = {
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "..oooo..........",
+  ".ossssoooooooo..",
+  ".ossssjjjjjjkkoo",
+  ".ossssjjjjjjkkoo",
+  "..oooooooooooo..",
+  "................",
+  "................",
+}
+for _, anims in pairs(sprites.POSES) do
+  anims.down = { DOWN_MAP }
+end
+
 -- ---------------------------------------------------------------------------
 -- Pure animation helpers (headless-testable; no love).
 -- ---------------------------------------------------------------------------
@@ -445,6 +480,7 @@ end
 -- Movement state code -> animation name.
 local STATE_ANIM = {
   [0] = "idle", [1] = "walk", [2] = "run", [3] = "run", [4] = "jump", [5] = "land",
+  [6] = "down", [7] = "land", -- G5: knockdown lying; get-up reuses the crouch
 }
 function sprites.anim_for_state(state)
   return STATE_ANIM[state] or "idle"

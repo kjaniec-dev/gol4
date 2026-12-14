@@ -93,14 +93,47 @@
 --                           jump-with-ball, float, shot + boundary out event,
 --                           re-acquire)
 -- All hashes independently re-verified with exact-integer Python (FNV-1a-add).
+--
+-- G5 (2026-12-14): hashes regenerated because the canonical serialization grew to
+-- v7: controller slots / controlled entity, the match state-machine block
+-- (match=0 in training), per-player team/role/keeper/power/formation-anchor/AI/
+-- combat fields, and the ball swept goal-line crossing record are now hashed.
+-- This is a serialization change, NOT a behavior change to any G1-G4 replay:
+-- stripping the v7 additions from each replay's final state reproduces its G4 v6
+-- hash EXACTLY (verified for all nine scenarios; player + ball + camera state
+-- byte-identical). Training mode (sim.new{players=N}) runs no AI / match / combat,
+-- so the G1-G4 trajectories are untouched. The g2-scroll camera trace is UNCHANGED.
+--   g1-smoke:               5e9c26ab (G4) -> 7196176e (v7 serialization only)
+--   g1-four-player:         1ac6df94 (G4) -> 8dee6179 (v7 serialization only)
+--   g2-scroll:              ab13b8e5 (G4) -> a542fcec (v7 serialization only)
+--   g3-movement:            4acd9fe8 (G4) -> 433472cf (v7 serialization only)
+--   g3-jump:                8e8a4095 (G4) -> 90ade28d (v7 serialization only)
+--   g4-ball-physics:        c01f52d5 (G4) -> a7bfcefc (v7 serialization only)
+--   g4-dribbling:           b107736f (G4) -> 31eba5f9 (v7 serialization only)
+--   g4-possession-transfer: 28b07ba2 (G4) -> 5205974a (v7 serialization only)
+--   g4-smoke:               55a1f446 (G4) -> ae40da78 (v7 serialization only)
+-- New G5 golden replays (match lifecycle / scoring / set pieces / AI):
+--   g5-kickoff:    70421c44 (kickoff setup -> live play, both rosters)
+--   g5-human-goal: 2b666bb9 (hustle dribble + close shot -> HUMAN goal, 1-0)
+--   g5-ai-goal:    de6c97d0 (idle human -> AI goal, 0-1)
+--   g5-setpieces:  65b1ab34 (pass out -> throw-in consumed once -> play)
+--   g5-fullmatch:  9fdb50d9 (idle-human match to FULL TIME, terminates, result 2)
+--   g5-smoke:      2b666bb9 (runtime smoke mirrors g5-human-goal)
+-- All hashes independently re-verified with exact-integer Python (FNV-1a-add).
 return {
-  ["g1-smoke"] = "5e9c26ab",
-  ["g1-four-player"] = "1ac6df94",
-  ["g2-scroll"] = "ab13b8e5",
-  ["g3-movement"] = "4acd9fe8",
-  ["g3-jump"] = "8e8a4095",
-  ["g4-ball-physics"] = "c01f52d5",
-  ["g4-dribbling"] = "b107736f",
-  ["g4-possession-transfer"] = "28b07ba2",
-  ["g4-smoke"] = "55a1f446",
+  ["g1-smoke"] = "7196176e",
+  ["g1-four-player"] = "8dee6179",
+  ["g2-scroll"] = "a542fcec",
+  ["g3-movement"] = "433472cf",
+  ["g3-jump"] = "90ade28d",
+  ["g4-ball-physics"] = "a7bfcefc",
+  ["g4-dribbling"] = "31eba5f9",
+  ["g4-possession-transfer"] = "5205974a",
+  ["g4-smoke"] = "ae40da78",
+  ["g5-kickoff"] = "70421c44",
+  ["g5-human-goal"] = "2b666bb9",
+  ["g5-ai-goal"] = "de6c97d0",
+  ["g5-setpieces"] = "65b1ab34",
+  ["g5-fullmatch"] = "9fdb50d9",
+  ["g5-smoke"] = "2b666bb9",
 }

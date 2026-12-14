@@ -28,9 +28,9 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 | M-06 | League password continue/encode | S1,S3,S4 | DOCUMENTED | Medium | G17 | Not started |
 | M-07 | Match conditions screen (stadium/surface/condition) | S1 | DOCUMENTED | High | G15 | Not started |
 | M-08 | Weather submenu (↓ from conditions) | S1 | DOCUMENTED | High | G15,G12 | Not started |
-| M-09 | 2×2-min halves + variable stoppage; clock never stops | S7,S8 | DOCUMENTED | Medium | G5,G17 | Not started |
-| M-10 | Stoppage-time formula | S7,S8 | UNKNOWN | Low | G5 | Blocked (measure) |
-| M-11 | League tie → PK overtime | S4 | DOCUMENTED | Medium | G16,G17 | Not started |
+| M-09 | 2×2-min halves + variable stoppage; clock never stops | S7,S8 | DOCUMENTED | Medium | G5,G17 | Provisional (G5: two 2-min halves, count-up clock runs through restarts, pause freezes; stoppage ESTIMATED) |
+| M-10 | Stoppage-time formula | S7,S8 | UNKNOWN | Low | G5 | Provisional (G5: ESTIMATED 10s/goal capped 30s; exact formula Blocked on measurement) |
+| M-11 | League tie → PK overtime | S4 | DOCUMENTED | Medium | G16,G17 | Provisional (G5: draw sets pk_hook transition only; full shootout G16) |
 
 ## 2. Pitch & camera
 
@@ -41,7 +41,7 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 | P-03 | Coordinate system / axes / depth model | S1 gallery (stills) | DOCUMENTED | Medium | G2 | Provisional (G2: world↔screen projection + perspective lean screenshot-measured; origin/axes unmeasured) |
 | P-04 | Camera scroll logic & clamping | S14,S1 gallery | UNKNOWN | Low | G2 | Provisional (G2: dead-zone follow + clamp implemented & replay-tested; logic/speed Blocked on measurement) |
 | P-05 | Native render target 256×240 | hardware,S1 gallery | DOCUMENTED | Medium | G1,G2 | Provisional (256×240 integer-scaled canvas; screenshot-measured full frame; confirm by emulator) |
-| P-06 | Boundaries / throw-in / corner geometry | S7,S1 gallery | UNKNOWN | Low | G2,G5 | Provisional (G2: playable goal-line box + clamping; G4 F-03: deterministic first-crossing boundary-event contract for G5; throw-in/corner geometry G5, Blocked) |
+| P-06 | Boundaries / throw-in / corner geometry | S7,S1 gallery | UNKNOWN | Low | G2,G5 | Provisional (G2 playable box + clamp; G4 first-crossing contract; G5 throw-in/corner/goal-kick placement + swept goal-mouth/crossbar test; exact geometry Blocked) |
 
 ## 3. Movement
 
@@ -64,11 +64,11 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 
 | ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
 |---|---|---|---|---|---|---|
-| C-01 | With-ball ground: A pass / B shoot / lifts / jumps | S1,S4,S9,S10 | DOCUMENTED | High | G4,G5 | Provisional (G4: pass/shot/float/heel-lift/jump-with-ball + A+B precedence; constants ESTIMATED) |
+| C-01 | With-ball ground: A pass / B shoot / lifts / jumps | S1,S4,S9,S10 | DOCUMENTED | High | G4,G5 | Provisional (G4 pass/shot/float/heel-lift/jump-with-ball; G5 teammate-targeted pass + goal-targeted shot; constants ESTIMATED) |
 | C-02 | Aerial: pass/shoot/header/flip | S4,S9 | DOCUMENTED | High | G9 | Not started |
 | C-03 | Free-ball actions + diving header | S4,S9,S10 | DOCUMENTED | High | G4,G9 | Provisional (G4: free-ball first-touch pass/shoot; diving header G9) |
 | C-04 | Teammate commands (A pass / B shoot / hold tackle) | S4,S9,S10,S11 | DOCUMENTED | High | G6 | Not started |
-| C-05 | Opponent near: slide/shoulder/dropkick | S4,S9 | DOCUMENTED | High | G8 | Provisional (G4: minimal slide-tackle steal; shoulder/dropkick G8) |
+| C-05 | Opponent near: slide/shoulder/dropkick | S4,S9 | DOCUMENTED | High | G8 | Provisional (G4 minimal slide steal; G5 minimal shoulder power-compare + knockdown; dropkick G8) |
 | C-06 | Opponent far: cut/block commands | S9,S10 | DOCUMENTED | Medium | G6 | Not started |
 | C-07 | Ball-in-flight tornado/flip/dive | S4,S11 | DOCUMENTED | Medium | G9 | Not started |
 | C-08 | On-ball / on-teammate action sets | S4,S9,S10 | DOCUMENTED | Medium | G9 | Not started |
@@ -80,7 +80,7 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 | ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
 |---|---|---|---|---|---|---|
 | B-01 | Ground/aerial ball states, float/lift | S4,S9 | DOCUMENTED | High | G4 | Provisional (G4: fixed-point X/Y/Z, gravity/bounce/friction/drag, roll->rest, float/heel-lift; constants ESTIMATED) |
-| B-02 | Only keeper catches by touch | S4 | DOCUMENTED | High | G4,G7 | Provisional (G4: field players control with feet, height-aware grounded pickup; keeper catch G7) |
+| B-02 | Only keeper catches by touch | S4 | DOCUMENTED | High | G4,G7 | Provisional (G4 field foot-control; G5 keeper catch (larger reach/height) implemented; full keeper G7) |
 | B-03 | Pass/shoot speeds scale with stats | S4 | DOCUMENTED | Medium | G4,G13 | Provisional (G4: basic pass/shot impulses; stat-based power G13) |
 | B-04 | Wet ball (blue) slows; mass grows in water | S4,S8 | DOCUMENTED | Medium | G4,G11,G12 | Provisional (G4: canonical wet hook + presentation blue tint; slow/mass mechanics G11/G12) |
 | B-05 | Electrified ball shocks airborne players | S4,S8 | DOCUMENTED | Medium | G4,G12 | Provisional (G4: canonical electrified hook; shock mechanics G12) |
@@ -96,19 +96,19 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 | GK-01 | Keeper immune to direct attacks; sends attackers flying | S4 | DOCUMENTED | High | G7,G8 | Not started |
 | GK-02 | Keeper catch/block/withstand model | S4 | DOCUMENTED | Medium | G7 | Not started |
 | GK-03 | Keeper sortie option (always/sometimes/never) | S1,S4 | DOCUMENTED | High | G7,G14 | Not started |
-| GK-04 | No referee / no fouls | S7,S8 | DOCUMENTED | High | G5 | Not started |
-| GK-05 | Set pieces: throw-in / corner / penalty | S7 | DOCUMENTED | Medium | G5,G16 | Not started |
-| GK-06 | Own-area violent-retention penalty | S7,S8 | DOCUMENTED | Low | G5,G7 | Blocked (confirm trigger) |
-| GK-07 | Goal detection / keeper AI frames / hitboxes | — | UNKNOWN | Low | G7 | Blocked (measure) |
+| GK-04 | No referee / no fouls | S7,S8 | DOCUMENTED | High | G5 | Provisional (G5: no foul/whistle enforcement; tackling free) |
+| GK-05 | Set pieces: throw-in / corner / penalty | S7 | DOCUMENTED | Medium | G5,G16 | Provisional (G5: throw-in/corner/goal-kick implemented; penalty G16) |
+| GK-06 | Own-area violent-retention penalty | S7,S8 | DOCUMENTED | Low | G5,G7 | Blocked (confirm trigger; not implemented in G5) |
+| GK-07 | Goal detection / keeper AI frames / hitboxes | — | UNKNOWN | Low | G7 | Provisional (G5: swept goal-mouth + crossbar detection, minimal keeper position/catch/release placeholder; full keeper G7, Blocked on measurement) |
 
 ## 7. Combat
 
 | ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
 |---|---|---|---|---|---|---|
-| CB-01 | Slide tackle steals ball | S4,S9 | DOCUMENTED | High | G8 (min G4) | Provisional (G4: minimal direct-transfer steal, grounded carrier + foot-height ball only (F-02), no knockdown; full combat G8) |
+| CB-01 | Slide tackle steals ball | S4,S9 | DOCUMENTED | High | G8 (min G4) | Provisional (G4 minimal direct-transfer steal; G5 adds victim knockdown + keeper immunity; full combat G8) |
 | CB-02 | Shoulder/elbow tackle; strength decides | S4,S2 | DOCUMENTED | High | G8 | Not started |
 | CB-03 | Drop kick (Jump+A) | S4 | DOCUMENTED | Medium | G8 | Not started |
-| CB-04 | Knockdown/stun + recovery (few seconds) | S7,S4 | DOCUMENTED | Medium | G8 | Not started |
+| CB-04 | Knockdown/stun + recovery (few seconds) | S7,S4 | DOCUMENTED | Medium | G8 | Provisional (G5: minimal down + get-up crouch recovery; stun/strength model G8) |
 | CB-05 | Cameroon body-stops ball | S2 | DOCUMENTED | Low | G8,G13 | Not started |
 | CB-06 | Lightning stun | S4,S8 | DOCUMENTED | Medium | G8,G12 | Not started |
 | CB-07 | Knockdown frames / hitboxes / strength formula | — | UNKNOWN | Low | G8 | Blocked (measure) |
@@ -144,8 +144,8 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 
 | ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
 |---|---|---|---|---|---|---|
-| AI-01 | Control one captain; others AI | S6,S17 | DOCUMENTED | High | G6 | Not started |
-| AI-02 | Formations 2-1-2 / 1-2-2 / 2-2-1 | S1,S2,S16 | DOCUMENTED | High | G6,G14 | Not started (conflict #1 resolved provisionally) |
+| AI-01 | Control one captain; others AI | S6,S17 | DOCUMENTED | High | G6 | Provisional (G5: one controlled captain + auto-switch; minimal AI for the rest; full tactical AI G6) |
+| AI-02 | Formations 2-1-2 / 1-2-2 / 2-2-1 | S1,S2,S16 | DOCUMENTED | High | G6,G14 | Provisional (G5: 2-1-2 initial placement for both rosters; full formation/roaming system G6; conflict #1 resolved provisionally) |
 | AI-03 | Free position reassignment + suitability face | S4,S7 | DOCUMENTED | Medium | G14 | Not started |
 | AI-04 | Strategy options (offense/defense/keeper) | S1,S4,S5 | DOCUMENTED | Medium | G6,G14 | Not started |
 | AI-05 | Play-zone ranks A–D roaming | S2 | DOCUMENTED | Medium | G6,G13 | Not started |
@@ -224,7 +224,7 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 | AR-02 | Sprite reuse from Downtown Nekketsu | S7 | DOCUMENTED | Low | G19 | Not started (clean-room: do not copy) |
 | AR-03 | Weather/surface visual effects | S1,S8 | DOCUMENTED | Medium | G11,G12,G19 | Not started |
 | AR-04 | Selectable BGM; composers Sawa/Urabe | S1,S6 | DOCUMENTED | Medium | G19 | Not started (original audio only) |
-| AR-05 | Sprite px sizes / palettes / frame counts / durations | S1 gallery (stills) | ESTIMATED | Low | G19 | Provisional (G3: 16×24 directional set, 5 views x idle/walk2/run2/jump/land; G4: original 8×8 ball x4 roll frames + kick/shoot/slide action poses; reference stills ≈19×29-30; frame counts/cadence ESTIMATED, Blocked on measurement) |
+| AR-05 | Sprite px sizes / palettes / frame counts / durations | S1 gallery (stills) | ESTIMATED | Low | G19 | Provisional (G3 16×24 directional set; G4 8×8 ball + action poses; G5 down pose + team/keeper kits + 5×7 pixel font + three-panel HUD; frame counts/cadence ESTIMATED, Blocked on measurement) |
 | AR-06 | SFX/BGM track list & tempos | — | UNKNOWN | Low | G19 | Blocked (measure) |
 
 ---
@@ -394,3 +394,30 @@ committed replay. Goldens: g1-smoke `5e9c26ab`, g1-four-player `1ac6df94`, g2-sc
 g4-dribbling `b107736f`, g4-possession-transfer `28b07ba2`, g4-smoke `55a1f446`. 393 headless tests.
 Existing visual evidence byte-identical after regeneration; new `dribble_diagonal.png` evidences the
 F-01 fix. Evidence: `docs/evidence/g4/`.
+
+**G5 note (2026-12-14):** first playable match implemented on the G1–G4 foundations. Two
+6-player rosters (Nekketsu human vs Korea CPU, documented 2-1-2 shape; names/numbers/stats
+DOCUMENTED-as-transcribed, G13 verifies RAM), one controlled captain + auto-switch, minimal
+deterministic AI (shape-holding teammates, single nearest chaser, carrier dribble/pass/shoot,
+defensive recovery), minimal keepers (line positioning + catch + release, immune to attacks),
+minimal combat (slide-steal knockdown + shoulder power compare + get-up). Deterministic match
+state machine (kickoff/play/goal/restart/half-time/full-time), never-stopping count-up clock +
+PROVISIONAL stoppage (10s/goal cap 30s), pause freezes time, win/lose/draw + PK hook + rematch.
+Goal detection uses the **swept goal-line crossing** with mouth + crossbar-height test (own goals,
+exactly-once scoring); throw-ins/corners/goal kicks consume the G4 out contract once. Three-panel
+pixel-font HUD inspired by the S21 layout (player cards + ▶ switch arrow, half-flag + clock + mini
+pitch, GOAL! band) + controlled-player marker; technical readout debug-only (F3). M-09/10/11,
+P-06, GK-04/05/07, AI-01/02, CB-01/04, C-01/05, B-02, AR-05 move to `Provisional`; GK-06 stays
+`Blocked`. All match/AI/keeper/combat constants are **ESTIMATED** (queues #1/#3/#4/#6); the model
+is DOCUMENTED (S1/S2/S4/S6/S7/S8/S17) and the HUD character SCREENSHOT-MEASURED (S21). **No
+emulator run; no parity claimed; nothing VERIFIED.** Canonical serialization **v6→v7**
+(controllers/controlled + match block + per-player team/AI/combat + ball swept-line record); all
+nine G1–G4 goldens regenerated for the serialization change ONLY — verified byte-identical when
+the v7 additions are stripped (independently re-verified with exact-integer Python). New G5
+replays: g5-kickoff `70421c44`, g5-human-goal `2b666bb9`, g5-ai-goal `de6c97d0`, g5-setpieces
+`65b1ab34`, g5-fullmatch `9fdb50d9`, g5-smoke `2b666bb9`. G1–G4 v7 goldens: g1-smoke `7196176e`,
+g1-four-player `8dee6179`, g2-scroll `a542fcec`, g3-movement `433472cf`, g3-jump `90ade28d`,
+g4-ball-physics `a7bfcefc`, g4-dribbling `31eba5f9`, g4-possession-transfer `5205974a`, g4-smoke
+`ae40da78`. **435 headless tests** incl. a multi-seed full-match soak (8 seeds terminate cleanly,
+goals == goal-events, no softlock). Evidence: `docs/evidence/g5/` (kickoff/play/pass/shot/save/
+goal/score/half-time/full-time screenshots + gameplay GIF).

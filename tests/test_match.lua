@@ -119,14 +119,15 @@ return {
       local pad1, pad2 = make_pad(), make_pad()
       local stub = make_stub({ pad1, pad2 })
       local match = fresh_match(stub)
-      T.eq(#match.world().players, 2)
-      match.gamepadpressed(pad2, "b")
+      -- G5: one controller drives the controlled entity; pad 1 = controller 1.
+      T.eq(match.world().controllers, 1)
+      match.gamepadpressed(pad1, "b")
       match.update(1 / 60)
       T.table_eq(match.world().last_events,
-        { { player = 2, button = "b", edge = "pressed" } })
+        { { player = 1, button = "b", edge = "pressed" } })
       match.update(1 / 60)
       T.table_eq(match.world().last_events,
-        { { player = 2, button = "b", edge = "released" } })
+        { { player = 1, button = "b", edge = "released" } })
     end)
   end },
   { name = "match: gamepad beyond player count is ignored", fn = function()
@@ -134,11 +135,18 @@ return {
       local pad1 = make_pad()
       local stub = make_stub({ pad1 })
       local match = fresh_match(stub)
-      T.eq(#match.world().players, 1)
+      T.eq(match.world().controllers, 1)
       local stray = make_pad() -- not in the connected list
       match.gamepadpressed(stray, "a")
       match.update(1 / 60)
       T.table_eq(match.world().last_events, {})
+      -- a second connected pad is slot 2, beyond the single G5 controller
+      local pad2 = make_pad()
+      local stub2 = make_stub({ pad1, pad2 })
+      local match2 = fresh_match(stub2)
+      match2.gamepadpressed(pad2, "a")
+      match2.update(1 / 60)
+      T.table_eq(match2.world().last_events, {})
     end)
   end },
   { name = "match: unmapped keys do not latch", fn = function()

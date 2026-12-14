@@ -662,3 +662,51 @@ copyrighted material (AGENTS.md).
 All require the emulator measurement pipeline in `MASTER_PLAN.md`. Until measured, implement
 clearly-marked **ESTIMATED** provisional constants and record them as such in the parity matrix;
 do **not** label them VERIFIED or claim parity.
+
+---
+
+## 17. G5 playable match (research + provisional model)
+
+**G5 research re-check (2026-12-14):** the accessible primary sources were re-fetched. The
+kunio.pl manual (S1) re-confirms the strategy screen (formations **2-1-2 / 1-2-2 / 2-2-1**;
+Nekketsu optimal slot order **9,10,11,5,3,12**), the 6-team versus list (Nekketsu, Italy,
+Germany, Argentina, Brazil, Cameroon) and the two-half match flow. The kunio.pl guide (S2)
+re-confirms **6 players per side** (5 field + 1 GK), per-team default tactics (Nekketsu 2-1-2,
+Korea 2-1-2), the transcribed roster stats and the play-zone / personality models. The kunio.pl
+review (S17-family) re-confirms the control model: **you control one field player (the captain)**
+while teammates are commandable / AI — control effectively transfers with play. The gallery
+frames (S21 02–06) were studied offline for the **HUD layout** (never committed): a bottom band
+of **three panels** — own-team two player cards (controller number or "C", face, name, position,
+boxed jersey number) with a **▶ switch arrow**; a centre panel with a **half-flag + count-up
+M:SS clock** and a **mini pitch map** (ball marker + owner number); an opponent two-card panel;
+a message line ("いけ!", "ごーる"); and a full-band **"GOAL!"** on scoring. S9/S10/S11/S19 remain
+behind the sandbox network-approval gate (G0 transcriptions stand); web search returned 403.
+**No emulator was run and no ROM is present, so no G5 numeric constant is measured.**
+
+**DOCUMENTED (model):** two **2-minute halves**, a **never-stopping count-up clock** with variable
+stoppage computed from goal difference / field situation (S7/S8); **no referee / no fouls**
+(S7/S8); set pieces = **throw-in / corner / penalty tie-break** (S7); **only the keeper catches**
+(S4); 6-player rosters in the three formations (S1/S2/S16); control one captain (S6/S17); league
+tie → **PK overtime** (S4). HUD three-panel character + GOAL! band is **SCREENSHOT-MEASURED
+(DOCUMENTED)** from S21.
+
+**UNKNOWN → PROVISIONAL (ESTIMATED) in G5** (implemented in `src/data/match.lua`,
+`src/sim/match.lua`, `src/sim/ai.lua`; pending measurement queues #1/#3/#4/#6):
+- **Stoppage formula** (M-10): 10 s per goal in the half, capped at 30 s. Monotonic, deterministic.
+- **Kickoff / restart placement & taker**: conceding team kicks off after a goal; set pieces place
+  the ball at the crossing and give it to the nearest eligible taker (throw-in = opposing last
+  toucher; corner = defender-last; goal kick = keeper). Original details UNKNOWN.
+- **Player-switch trigger**: auto-switch to the teammate who gains possession, else the nearest
+  field teammate to a loose ball (cooldown + hysteresis); never the keeper. HUD ▶ candidate shown.
+- **Goal-mouth / crossbar height**: mouth reuses the G2 cage width; a free ball must cross the
+  goal line **below CROSSBAR_Z (16 px)** and within the mouth to score (swept crossing). Possessed
+  balls clamp at the line and cannot score (must kick). Own goals credited to the opponent.
+- **Minimal AI / keeper / combat**: shape-holding teammates, single nearest chaser, carrier
+  dribble/pass/shoot, keeper line-positioning + catch + release, slide-steal knockdown + shoulder
+  power compare, keeper immune to attacks. All tuning ESTIMATED; full systems are G6/G7/G8.
+
+**G5 scope delivered:** deterministic match state machine (kickoff/play/goal/restart/half-time/
+full-time), scoring + own goals + exactly-once, throw-ins/corners/goal kicks, clock + stoppage +
+pause-freeze, win/lose/draw + PK hook, rematch, minimal AI + keepers + combat, three-panel pixel
+HUD + controlled-player marker. Canonical serialization **v6→v7**. **No parity claimed; nothing
+VERIFIED.** Evidence: `docs/evidence/g5/`.

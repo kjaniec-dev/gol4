@@ -39,13 +39,20 @@ function trace.flatten(world)
   s.ball_x, s.ball_y, s.ball_z = b.x, b.y, b.z
   s.ball_vx, s.ball_vy, s.ball_vz = b.vx, b.vy, b.vz
   s.ball_owner, s.ball_state = b.owner, b.state
+  -- G5: match lifecycle / scoring for full-match comparison.
+  if world.match then
+    local m = world.match
+    s.m_phase, s.m_half, s.m_clock = m.phase, m.half, m.clock
+    s.m_score1, s.m_score2 = m.score[1], m.score[2]
+    s.m_result, s.controlled = m.result, world.controlled
+  end
   return s
 end
 
 -- Run a scenario headlessly and capture the full GOL4 trace.
 function trace.capture(scenario)
   assert(type(scenario.name) == "string", "scenario needs a name")
-  local w = sim.new({ seed = scenario.seed, players = scenario.players })
+  local w = sim.from_scenario(scenario)
   local tl = input.timeline(scenario.ticks, scenario.players, scenario.events or {})
   local records = {}
   for t = 1, scenario.ticks do

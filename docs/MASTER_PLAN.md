@@ -185,6 +185,14 @@ Native acceptance**. "Native acceptance" applies where human/hardware comparison
 - **Automated tests:** full-match replay hash; scoring/goal-detection tests; clock/stoppage
   tests; set-piece placement tests.
 - **Native acceptance:** a human plays a full match (owner).
+- **Implementation note (2026-12-14, Draft PR):** delivered as `g5/playable-match`. Nekketsu
+  (human) vs Korea (CPU), 6-player 2-1-2 rosters; one controlled captain + auto-switch; minimal
+  deterministic AI + keepers + combat; match state machine (kickoff/play/goal/restart/half-time/
+  full-time) with never-stopping clock + provisional stoppage; swept goal-mouth/crossbar scoring
+  (own goals, exactly-once); throw-in/corner/goal-kick; win/lose/draw + PK hook + rematch;
+  three-panel pixel HUD. Canonical v7; 435 headless tests + 8-seed full-match soak. All constants
+  PROVISIONAL (ESTIMATED); nothing VERIFIED. See `PARITY_MATRIX.md` G5 note + `docs/evidence/g5/`.
+  Full AI/keeper/combat remain G6/G7/G8.
 
 ### G6 — Team AI
 - **Scope:** formation templates (2-1-2/1-2-2/2-2-1), positioning, play-zone roaming, pass/shoot

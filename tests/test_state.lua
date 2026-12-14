@@ -23,27 +23,51 @@ return {
   { name = "state: canonical serialization of a known world", fn = function()
     local w = sim.new({ seed = 0, players = 1 })
     sim.step(w, { 0 })
-    -- G4: format v5 adds the ball block and per-player action-intent fields.
-    -- G4 review F-03: v6 adds the boundary-event record + last-touch identity.
-    local expected = "gol4-state-v6\n"
-      .. "tick=1\npaused=0\nrng=0\nplayers=1\n"
+    -- G5: format v7 adds controllers/controlled, the match block (match=0 in
+    -- training), per-player team/AI/combat fields and the ball swept-line record.
+    local expected = "gol4-state-v7\n"
+      .. "tick=1\npaused=0\nrng=0\ncontrollers=1\ncontrolled=0\nplayers=1\nmatch=0\n"
       .. "p1.x=65536\np1.y=28672\np1.z=0\np1.vx=0\np1.vy=0\np1.vz=0\n"
       .. "p1.face=2\np1.gait=0\np1.state=0\np1.tap_dir=-1\np1.tap_tick=-1000\np1.last_dir=-1000\n"
       .. "p1.land=0\np1.mask=0\np1.rank=2\n"
       .. "p1.pend_a=-1000\np1.pend_b=-1000\np1.action=0\np1.act_timer=0\n"
+      .. "p1.team=0\np1.slot=0\np1.gk=0\np1.power=0\np1.home_x=65536\np1.home_y=28672\np1.atk=0\n"
+      .. "p1.ai_mask=0\np1.ai_tx=65536\np1.ai_ty=28672\np1.ai_decide=-1000\n"
+      .. "p1.ai_rel=0\np1.ai_hold=0\np1.ai_action=0\np1.down=0\np1.getup=0\n"
       .. "ball.x=65536\nball.y=22528\nball.z=0\nball.vx=0\nball.vy=0\nball.vz=0\n"
       .. "ball.owner=0\nball.state=0\nball.touch=0\nball.lock_player=0\nball.lock_tick=-1000\n"
       .. "ball.wet=0\nball.electrified=0\nball.buried=0\nball.out_side=0\nball.out_tick=-1000\n"
       .. "ball.out_x=0\nball.out_y=0\nball.out_z=0\nball.out_player=0\nball.last_touch=0\n"
+      .. "ball.line_side=0\nball.line_tick=-1000\nball.line_y=0\nball.line_z=0\n"
       .. "cam.x=65536\ncam.y=4608\n"
     T.eq(state.serialize(w), expected)
   end },
   { name = "state: canonical hash golden for known world", fn = function()
     local w = sim.new({ seed = 0, players = 1 })
     sim.step(w, { 0 })
-    -- v6 (G4 review F-03): boundary-event record + last_touch added.
+    -- v7 (G5): controllers/controlled + match block + team/AI/combat + line record.
     -- Independently re-verified with exact-integer Python (FNV-1a-add).
-    T.eq(state.hash(w), "ceb1256f")
+    T.eq(state.hash(w), "9dcb9ebb")
+  end },
+  { name = "state: stripping v7 additions reproduces the v6 hash (G1-G4 unchanged)", fn = function()
+    local w = sim.new({ seed = 0, players = 1 })
+    sim.step(w, { 0 })
+    local s = state.serialize(w)
+    local out = {}
+    for line in s:gmatch("[^\n]+") do
+      local skip = line:match("^controllers=") or line:match("^controlled=") or line:match("^match=")
+        or line:match("^p%d+%.team=") or line:match("^p%d+%.slot=") or line:match("^p%d+%.gk=")
+        or line:match("^p%d+%.power=") or line:match("^p%d+%.home_") or line:match("^p%d+%.atk=")
+        or line:match("^p%d+%.ai_") or line:match("^p%d+%.down=") or line:match("^p%d+%.getup=")
+        or line:match("^ball%.line_")
+      if line == "gol4-state-v7" then
+        out[#out + 1] = "gol4-state-v6"
+      elseif not skip then
+        out[#out + 1] = line
+      end
+    end
+    local v6 = table.concat(out, "\n") .. "\n"
+    T.eq(state.hash_hex(v6), "ceb1256f", "v6 behavior must be byte-identical under v7")
   end },
   { name = "state: serialization is integer-only and order-stable", fn = function()
     local w = sim.new({ seed = 7, players = 4 })
@@ -52,7 +76,7 @@ return {
     local s2 = state.serialize(w)
     T.eq(s1, s2)
     for line in s1:gmatch("[^\n]+") do
-      if line ~= "gol4-state-v6" then
+      if line ~= "gol4-state-v7" then
         T.ok(line:match("=%-?%d+$"), "non-integer value in line: " .. line)
       end
     end

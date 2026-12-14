@@ -20,6 +20,7 @@ local fx = require("src.sim.fixed")
 local balldata = require("src.data.ball")
 local movement = require("src.data.movement")
 local pitch = require("src.data.pitch")
+local matchdata = require("src.data.match")
 
 local ball = {}
 
@@ -62,7 +63,62 @@ function ball.new()
     out_y = 0,
     out_z = 0,
     out_player = 0,
+    -- G5: swept goal-line crossing record (paired with the FIRST out event).
+    -- line_y/line_z are interpolated AT the goal-line plane (not the clamped
+    -- end position), so goal-mouth / crossbar tests use the actual crossing.
+    -- Canonical; consumed/cleared by the match rules. NONE when no crossing.
+    line_side = balldata.OUT.NONE,
+    line_tick = -1000,
+    line_y = 0,
+    line_z = 0,
   }
+end
+
+-- G5: record a swept goal-line crossing for the FIRST boundary event. Uses the
+-- pre-step position (px/py/pz) and the post-step, pre-clamp position (x/y/z) to
+-- interpolate the exact y/z at the goal-line plane. Only records while no out
+-- event is pending, so it stays paired with that event. Pure fixed-point.
+local function line_cross(b, tick)
+  if b.out_side ~= balldata.OUT.NONE then return end
+  local x0, x1 = b.px, b.x
+  local side, plane = balldata.OUT.NONE, 0
+  if x0 >= X_MIN and x1 < X_MIN then
+    side, plane = balldata.OUT.LEFT, X_MIN
+  elseif x0 <= X_MAX and x1 > X_MAX then
+    side, plane = balldata.OUT.RIGHT, X_MAX
+  end
+  if side == balldata.OUT.NONE then return end
+  local dx = x1 - x0
+  if dx == 0 then return end
+  local t = fx.clamp(fx.div(plane - x0, dx), 0, fx.from_int(1))
+  b.line_side, b.line_tick = side, tick
+  b.line_y = b.py + fx.mul(b.y - b.py, t)
+  b.line_z = b.pz + fx.mul(b.z - b.pz, t)
+end
+
+-- Consume/clear the swept goal-line record (match rules). Returns the record or
+-- nil. The ONLY way line fields are cleared besides repositioning.
+function ball.consume_line(b)
+  if b.line_side == balldata.OUT.NONE then return nil end
+  local ev = { side = b.line_side, tick = b.line_tick, y = b.line_y, z = b.line_z }
+  b.line_side, b.line_tick = balldata.OUT.NONE, -1000
+  b.line_y, b.line_z = 0, 0
+  return ev
+end
+
+-- G5: clear all motion / possession / boundary hooks for a fresh placement
+-- (kickoff / set piece). Keeps the G4 environmental flags (wet/electrified/buried)
+-- and last_touch identity. The caller sets position + owner afterwards.
+function ball.reset_placement(b)
+  b.z, b.vz = 0, 0
+  b.vx, b.vy = 0, 0
+  b.touch_timer = 0
+  b.lock_player, b.lock_tick = 0, -1000
+  b.out_side, b.out_tick = balldata.OUT.NONE, -1000
+  b.out_x, b.out_y, b.out_z, b.out_player = 0, 0, 0, 0
+  b.line_side, b.line_tick = balldata.OUT.NONE, -1000
+  b.line_y, b.line_z = 0, 0
+  b.state = balldata.STATE.HELD
 end
 
 -- Clamp a free ball to the playable rectangle; record the FIRST boundary
@@ -162,6 +218,7 @@ function ball.step_free(b, tick)
     b.y = b.y + b.vy
     b.state = balldata.STATE.ROLL
   end
+  line_cross(b, tick)
   clamp_free(b, tick)
 end
 
@@ -191,14 +248,18 @@ function ball.give(b, player_id)
   b.last_touch = player_id
 end
 
--- Height-aware, grounded-only pickup eligibility for one player.
+-- Height-aware, grounded-only pickup eligibility for one player. G5: the
+-- goalkeeper (p.is_gk) catches with a larger reach/height (only keeper catches,
+-- DOCUMENTED S4; full keeper mechanics G7). Field players use the G4 foot model.
 local function eligible(b, p, tick)
   if p.z ~= 0 or p.vz ~= 0 then return false end -- feet only, no aerial grabs
-  if b.z > balldata.PICKUP_MAX_Z then return false end
+  local max_z = p.is_gk and matchdata.GK_CATCH_MAX_Z or balldata.PICKUP_MAX_Z
+  local radius = p.is_gk and matchdata.GK_CATCH_RADIUS or balldata.PICKUP_RADIUS
+  if b.z > max_z then return false end
   if b.lock_player == p.id and (tick - b.lock_tick) <= balldata.KICK_LOCK then
     return false
   end
-  return ball.dist2(b.x, b.y, p.x, p.y) <= balldata.radius2(balldata.PICKUP_RADIUS)
+  return ball.dist2(b.x, b.y, p.x, p.y) <= balldata.radius2(radius)
 end
 
 -- Resolve pickup of a free ball: nearest eligible player wins; exact distance

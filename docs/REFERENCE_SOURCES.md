@@ -90,6 +90,20 @@ present, so **no G4 numeric constant is measured**; all ball tuning is reference
 provisionals (measurement queue #3). Reference stills (S21) were studied offline for ball/pose
 character only and are never committed.
 
+**G5 research access note (2026-12-14):** for G5 the accessible primary sources were re-fetched
+directly: kunio.pl manual (S1) returned OK and re-confirms the strategy screen (formations
+2-1-2 / 1-2-2 / 2-2-1; Nekketsu optimal slot order 9,10,11,5,3,12), the 6-team versus list and the
+two-half match flow; kunio.pl guide (S2) returned OK and re-confirms 6 players per side (5 field +
+1 GK), per-team default tactics (Nekketsu/Korea 2-1-2) and the transcribed roster stats; the
+kunio.pl review re-confirms the one-captain control model with commandable/AI teammates. The S21
+gallery frames (02–06) were studied offline for the **HUD layout** (three panels: own-team player
+cards + ▶ switch arrow, centre half-flag + count-up clock + mini pitch, opponent cards; message
+line; full-band GOAL!) — screenshot-measured DOCUMENTED character, never committed. S9/S10/S11/S19
+still return the sandbox **network-approval gate** (HTTP 403 "Approval required"); the web-search
+integration also returned 403. Their G0 Exa-cache transcriptions stand. No emulator was run and no
+ROM is present, so **no G5 numeric constant is measured**; all match/AI/keeper/combat tuning is
+reference-informed ESTIMATED provisionals (measurement queues #1/#3/#4/#6).
+
 ## Conflicting sources (must be resolved by measurement)
 
 1. **Selectable formations.** S1/S2/S16 and community sources give **2-1-2, 1-2-2, 2-2-1**.
