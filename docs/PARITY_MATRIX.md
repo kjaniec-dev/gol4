@@ -421,3 +421,31 @@ g4-ball-physics `a7bfcefc`, g4-dribbling `31eba5f9`, g4-possession-transfer `520
 `ae40da78`. **435 headless tests** incl. a multi-seed full-match soak (8 seeds terminate cleanly,
 goals == goal-events, no softlock). Evidence: `docs/evidence/g5/` (kickoff/play/pass/shot/save/
 goal/score/half-time/full-time screenshots + gameplay GIF).
+
+**G5 review remediation (2026-12-14):** six findings (F-01..F-06) corrected within the existing G5
+Draft PR — no G6 work, no CI redesign, no HUD/asset redesign. (F-01) incapacitated players can no
+longer act / pick up / be switched to; knockdown consistently drops the ball and clears stale intents;
+held movement re-baselines after recovery. (F-02) physical controller edge history is separated from
+AI entity history (canonical copy), so control handoffs never fabricate pass/shot/jump/dash/hustle and
+held movement stays responsive; held direction works across kickoff/restart/half-time; non-live phases
+freeze the ball coherently and FULLTIME continues no gameplay / never changes the result; pause/resume
+preserved. (F-03) keeper box clamp uses ordered bounds (mirrored positioning + interception verified on
+both sides, both halves; placeholder scope, full keeper G7). (F-04) canonical serialization **v7→v8**
+adds controller history, formation identity and the first-half kickoff team; AI midpoints use explicit
+integer halving; integer-only fields asserted across a full match. (F-05) second-half kickoff tracked
+via `first_kick_team` (opposite team regardless of goals; 0/1/2/3-goal regressions). (F-06) targeted
+passes/shots snap to the nearest kick octant (22.5° boundary) instead of per-axis signs; pass reception
+requires a distinct intended teammate; human-goal evidence verifies the scorer was under human control
+at the decisive shot; separate AI-scoring scenario retained; training G4 kicks untouched.
+All corrections remain DOCUMENTED-character / ESTIMATED-quantities; **no parity claimed, nothing
+VERIFIED** (no emulator run). Canonical v8 goldens regenerated: the nine G1–G4 replays are
+**serialization-only** changes (stripping the v8 additions reproduces each G5 v7 hash exactly;
+independently re-verified with exact-integer Python). G5 replays change from both v8 and the behavior
+fixes; `g5-fullmatch` bound 17000→20000 ticks (accurate targeting → more AI goals vs idle → stoppage cap
+in both halves = 18180 ticks; FULLTIME frozen). Goldens: g1-smoke `b027dbfe`, g1-four-player `1c2644e9`,
+g2-scroll `afb0debc` (camera trace unchanged), g3-movement `95cd2e7f`, g3-jump `0d15c731`,
+g4-ball-physics `58c49628`, g4-dribbling `c27088c5`, g4-possession-transfer `f3da879a`, g4-smoke
+`a564fbe8`, g5-kickoff `2cb22070`, g5-human-goal `cdb212dd`, g5-ai-goal `50ac5175`, g5-setpieces
+`21c99a0d`, g5-fullmatch `fbb9526c`, g5-smoke `cdb212dd`. **485 headless tests** incl. dedicated
+F-01..F-06 regressions; 12-seed full-match soak terminates cleanly (goals == goal-events). LÖVE runtime
+↔ headless hashes agree (G1/G4/G5). Evidence regenerated: `docs/evidence/g5/`.

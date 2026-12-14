@@ -72,6 +72,15 @@ local function set_target(p, x, y)
   p.ai_tx, p.ai_ty = x, y
 end
 
+-- Explicit deterministic integer halving for AI target midpoints (review F-04).
+-- Ordinary `/ 2` could leave a fractional Q8.8 value (odd sum) that integer
+-- serialization silently truncates, hiding future-affecting state from the hash.
+-- fx.div truncates toward zero exactly on every platform.
+local TWO = fx.from_int(2)
+local function half(v)
+  return fx.div(v, TWO)
+end
+
 -- Goalkeeper placeholder (G7 owns full mechanics). Position on the goal line,
 -- track the ball y, catch reachable incoming balls, hold then release.
 local function gk_decide(world, p)
@@ -98,7 +107,13 @@ local function gk_decide(world, p)
   local ty = fx.clamp(b.y, fx.from_int(md.MOUTH_Y0), fx.from_int(md.MOUTH_Y1))
   local tx = rest_x
   if b.owner == 0 and dist2(b.x, b.y, fx.from_int(gx), b.y) < ballmod.radius2(md.GK_BOX_DEPTH) then
-    tx = fx.clamp(b.x, fx.from_int(gx), fx.from_int(gx + dir * md.GK_BOX_DEPTH))
+    -- Ordered bounds regardless of attack direction (review F-03): for the
+    -- right-side keeper gx + dir*depth < gx, which inverted fx.clamp and pinned
+    -- the target to the goal line instead of tracking the ball into the box.
+    local bx = gx + dir * md.GK_BOX_DEPTH
+    local lo, hi = gx, bx
+    if lo > hi then lo, hi = hi, lo end
+    tx = fx.clamp(b.x, fx.from_int(lo), fx.from_int(hi))
     ty = b.y
   end
   set_target(p, tx, ty)
@@ -137,7 +152,7 @@ local function decide(world, p)
     else
       local shift = fx.from_int(md.AI_SUPPORT_SHIFT) * p.attack_dir
       local ty = fx.clamp(b.y, fx.from_int(pitch.PLAY_Y0), fx.from_int(pitch.PLAY_Y1))
-      set_target(p, p.home_x + shift + jitter(world, 6), (p.home_y + ty) / 2 + jitter(world, 6))
+      set_target(p, p.home_x + shift + jitter(world, 6), half(p.home_y + ty) + jitter(world, 6))
     end
     return
   end
@@ -161,7 +176,7 @@ local function decide(world, p)
     end
   else
     local gx = fx.from_int(matchmod.own_goal_x(world, p.team))
-    set_target(p, (p.home_x + gx) / 2 + jitter(world, 6), (p.home_y + b.y) / 2 + jitter(world, 6))
+    set_target(p, half(p.home_x + gx) + jitter(world, 6), half(p.home_y + b.y) + jitter(world, 6))
   end
 end
 

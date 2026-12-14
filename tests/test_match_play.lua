@@ -12,6 +12,7 @@ local fx = require("src.sim.fixed")
 local pitch = require("src.data.pitch")
 local md = require("src.data.match")
 local ballmod = require("src.sim.ball")
+local balldata = require("src.data.ball")
 local matchmod = require("src.sim.match")
 local roster = require("src.data.roster")
 
@@ -112,19 +113,35 @@ case("match: loose ball switches to the nearest field teammate", function()
 end)
 
 -- --- passing / reception -----------------------------------------------------
-case("match: a pass reaches a teammate who receives it", function()
+case("match: a pass reaches a DISTINCT intended teammate (not the kicker)", function()
   local w = live_match(1)
   local carrier = w.players[w.controlled]
-  ballmod.give(w.ball, carrier.id)
-  -- pass toward a teammate; after the kick + travel someone on team 1 owns it
-  local masks = { input.mask({ "a" }) }
-  sim.step(w, masks)
-  local received = false
-  for _ = 1, 60 do
-    sim.step(w, { 0 })
-    if w.ball.owner ~= 0 and w.players[w.ball.owner].team == 1 then received = true end
+  -- isolate the intended mate ahead of the kicker; everyone else far away
+  for _, p in ipairs(w.players) do
+    if p.id ~= carrier.id then
+      p.x, p.y = fx.from_int(60), fx.from_int(200); p.px, p.py = p.x, p.y
+    end
   end
-  T.ok(received, "team 1 received the pass")
+  local mate = w.players[2]
+  mate.x, mate.y = carrier.x + fx.from_int(12), carrier.y
+  mate.px, mate.py = mate.x, mate.y
+  ballmod.give(w.ball, carrier.id)
+  w.ball.x, w.ball.y = carrier.x, carrier.y
+  w.ball.px, w.ball.py = w.ball.x, w.ball.y
+  w.match.switch_tick = w.tick + 100000
+  -- the intended target is the nearest team-1 field player to the opponent goal
+  local gx = fx.from_int(matchmod.opp_goal_x(w, carrier.team))
+  local target = matchmod.nearest_field(w, carrier.team, gx, fx.from_int(pitch.CENTER_Y), carrier.id)
+  T.eq(target.id, mate.id, "mate is the intended target")
+  sim.step(w, { input.mask({ "a" }) })
+  local received, kicker_regrab = false, false
+  for t = 1, 60 do
+    sim.step(w, { 0 })
+    if w.ball.owner == mate.id then received = true end
+    if w.ball.owner == carrier.id and t > 4 then kicker_regrab = true end
+  end
+  T.ok(received, "the distinct intended teammate actually received the pass")
+  T.ok(not kicker_regrab, "not merely re-acquisition by the original kicker")
 end)
 
 -- --- goal geometry / attribution --------------------------------------------
@@ -326,6 +343,29 @@ case("match: half-time then second half switches sides", function()
   T.eq(w.match.half, 2)
   T.eq(w.match.attack[1], -atk1, "sides switch at half-time")
 end)
+-- F-05: second-half kickoff belongs to the opposite of the ORIGINAL first-half
+-- kickoff team, regardless of how many goals were scored (zero / odd / even).
+case("match: second-half kickoff ownership is independent of first-half goals (F-05)", function()
+  local function force_team1_goal(w)
+    free_ball_at(w, pitch.GOAL_R_X - 2, pitch.CENTER_Y, 0, 5, 1)
+    sim.step(w, { 0 }) -- goal
+    for _ = 1, md.GOAL_TICKS + md.KICKOFF_TICKS + 2 do sim.step(w, { 0 }) end
+  end
+  for _, goals in ipairs({ 0, 1, 2, 3 }) do
+    local w = live_match(1)
+    T.eq(w.match.first_kick_team, 1, "original first-half kickoff team is 1")
+    for _ = 1, goals do force_team1_goal(w) end
+    T.eq(w.match.first_kick_team, 1, "first_kick_team never overwritten by post-goal kickoffs")
+    -- drive into half-time, then the second-half kickoff
+    w.match.phase = PH.HALFTIME
+    w.match.phase_timer = 1
+    sim.step(w, { 0 })
+    T.eq(w.match.half, 2)
+    T.eq(w.match.kick_team, 2, "goals=" .. goals .. ": second half kicks off to team 2")
+    T.eq(w.match.restart_taker, matchmod.captain_id(2), "team-2 captain takes the second-half kickoff")
+    T.eq(w.ball.owner, matchmod.captain_id(2), "team-2 captain owns the kickoff ball")
+  end
+end)
 case("match: full-time result codes (win/lose/draw) and PK hook", function()
   local w = new_match(1)
   for _ = 1, 20000 do
@@ -370,13 +410,30 @@ case("canonical: AI/combat player fields are hashed", function()
 end)
 
 -- --- replay outcomes ---------------------------------------------------------
-case("replay: g5-human-goal demonstrates a HUMAN goal", function()
-  local w = play(require("tests.replays.g5_human_goal"))
+case("replay: g5-human-goal demonstrates a HUMAN goal under human control", function()
+  local sc = require("tests.replays.g5_human_goal")
+  local w = sim.from_scenario(sc)
+  local tl = input.timeline(sc.ticks, sc.players, sc.events)
+  local shooter = 0
+  for t = 1, sc.ticks do
+    sim.step(w, tl[t])
+    local p = w.players[w.controlled]
+    if shooter == 0 and p and p.team == 1 and p.action == balldata.ACTION.SHOOT then
+      shooter = w.controlled -- decisive shot taken while under human control
+    end
+  end
   T.ok(w.match.score[1] >= 1, "human scored")
+  T.ok(shooter ~= 0, "a SHOOT was taken by the human-controlled player")
+  T.eq(w.match.last_goal.player, shooter, "the scoring player actually took the decisive shot")
+  T.eq(w.match.last_goal.team, 1, "goal credited to the human team")
+  T.ok(not w.match.last_goal.own, "not an own goal")
+  T.eq(w.players[shooter].team, 1, "scorer is a human-team player")
 end)
 case("replay: g5-ai-goal demonstrates an AI goal vs idle human", function()
   local w = play(require("tests.replays.g5_ai_goal"))
   T.ok(w.match.score[2] >= 1, "AI scored")
+  T.eq(w.match.last_goal.team, 2, "goal credited to the AI team")
+  T.eq(w.players[w.match.last_goal.player].team, 2, "scorer is an AI (team-2) player")
 end)
 case("replay: g5-setpieces consumes a throw-in", function()
   local sc = require("tests.replays.g5_setpieces")

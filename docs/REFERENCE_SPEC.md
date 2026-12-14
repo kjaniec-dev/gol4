@@ -710,3 +710,44 @@ full-time), scoring + own goals + exactly-once, throw-ins/corners/goal kicks, cl
 pause-freeze, win/lose/draw + PK hook, rematch, minimal AI + keepers + combat, three-panel pixel
 HUD + controlled-player marker. Canonical serialization **v6→v7**. **No parity claimed; nothing
 VERIFIED.** Evidence: `docs/evidence/g5/`.
+
+**G5 review remediation (2026-12-14):** six review findings corrected within G5 scope (no G6
+work, no asset/HUD redesign). All remain DOCUMENTED-character / ESTIMATED-quantities; **no parity
+claimed, nothing VERIFIED** (no emulator run).
+- **F-01 incapacitation:** downed / getting-up players cannot acquire, pass, shoot, float, tackle
+  or jump with the ball; a knockdown consistently drops the ball at the carrier's feet and clears
+  pending intents + tap memory; stale intents never fire during incapacity or after recovery; held
+  movement re-baselines to walk once recovery completes; switching / set-piece takers prefer
+  eligible (not downed/getting-up) players. Keeper immunity and the G4 action contracts preserved.
+- **F-02 input handoff:** physical controller edge history is kept separate from AI entity history
+  (and stored as a canonical copy, never the caller array). The controlled entity reads physical
+  controller history for its button/movement edges, so an AI→human handoff never fabricates a pass /
+  shot / jump / dash / hustle; `set_controlled` seeds walk so held movement stays responsive. Held
+  direction re-baselines when kickoff / restart / half-time becomes live; placement clears stale
+  pending intents. Non-live phases freeze the ball and players coherently; **FULLTIME continues no
+  gameplay and never changes the result**. Pause/resume behavior preserved.
+- **F-03 keeper clamp:** the keeper box uses **ordered** lower/upper bounds regardless of attack
+  direction (the right-side keeper previously inverted `fx.clamp`). Mirrored positioning +
+  interception verified on both sides in both halves. Placeholder keeper scope (full mechanics G7).
+- **F-04 canonical completeness:** serialization **v7→v8** adds the physical controller history
+  (`ctrl1..N`), formation identity (`m.form1/m.form2` stable codes) and the original first-half
+  kickoff team (`m.firstkick`). AI target midpoints use explicit integer halving (`fx.div`) so no
+  fractional Q8.8 value is silently truncated. Integer-only sim fields asserted across a full match.
+- **F-05 second-half kickoff:** tracked via `first_kick_team` (never overwritten by post-goal
+  kickoffs); the second half always kicks off to the opposite team regardless of goals scored
+  (regressions for 0/1/2/3 first-half goals).
+- **F-06 targeted kicking:** `aim_unit` snaps the target vector to the nearest of the eight arcade
+  kick octants using the 22.5° boundary (`tan 22.5° ≈ 106/256`, `balldata.AIM_TAN22`), instead of
+  per-axis signs (which turned any tiny vertical offset into a 45° kick). This is a minimal G5
+  targeting assist within the DOCUMENTED 8-direction kick character; advanced targeting is G6.
+  Pass reception now requires a **distinct intended teammate** to receive (not kicker re-acquisition);
+  human-goal evidence verifies the scoring player was under human control when the decisive shot was
+  taken; a separate scenario proves AI scoring. Training-mode G4 kick behavior is untouched.
+
+Canonical v8 goldens regenerated: the nine G1–G4 replays are **serialization-only** changes (stripping
+the v8 additions reproduces each G5 v7 hash exactly; independently re-verified with exact-integer
+Python). G5 replays change from both v8 and the behavior fixes; `g5-fullmatch` bound raised 17000→20000
+ticks (accurate AI targeting scores more vs an idle human, so seed 3 hits the stoppage cap in both
+halves = 18180 ticks; FULLTIME is frozen). **485 headless tests** incl. dedicated F-01..F-06
+regressions and a 12-seed full-match soak (all terminate cleanly, goals == goal-events). Evidence
+regenerated: `docs/evidence/g5/`.

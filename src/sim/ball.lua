@@ -28,6 +28,26 @@ local ball = {}
 ball.dist2 = balldata.dist2
 ball.radius2 = balldata.radius2
 
+-- Octant-snapped aim unit vector for targeted kicks (review F-06). Chooses the
+-- nearest of the eight arcade kick directions to the target vector (dx, dy)
+-- using the 22.5-degree octant boundaries: tan(22.5) = sqrt(2)-1 ~ 106/256
+-- (balldata.AIM_TAN22). Per-axis sign snapping turned any tiny vertical offset
+-- into a 45-degree kick; this keeps a mostly-horizontal target horizontal (and
+-- mostly-vertical vertical) so passes/shots meaningfully reach the selected
+-- teammate / goal mouth while preserving the original 8-direction character.
+-- Ties on a boundary resolve toward the cardinal axis. Pure integer math.
+function ball.aim_unit(dx, dy)
+  if dx == 0 and dy == 0 then return 0, 0 end
+  local sx = (dx > 0) and 1 or (dx < 0) and -1 or 0
+  local sy = (dy > 0) and 1 or (dy < 0) and -1 or 0
+  local ax, ay = math.abs(dx), math.abs(dy)
+  if ax == 0 then return 0, sy end
+  if ay == 0 then return sx, 0 end
+  if ay * fx.SCALE <= ax * balldata.AIM_TAN22 then return sx, 0 end
+  if ax * fx.SCALE <= ay * balldata.AIM_TAN22 then return 0, sy end
+  return sx, sy
+end
+
 local X_MIN = fx.from_int(pitch.PLAY_X0)
 local X_MAX = fx.from_int(pitch.PLAY_X1)
 local Y_MIN = fx.from_int(pitch.PLAY_Y0)
@@ -252,6 +272,7 @@ end
 -- goalkeeper (p.is_gk) catches with a larger reach/height (only keeper catches,
 -- DOCUMENTED S4; full keeper mechanics G7). Field players use the G4 foot model.
 local function eligible(b, p, tick)
+  if p.down_timer > 0 or p.getup_timer > 0 then return false end -- incapacitated (F-01)
   if p.z ~= 0 or p.vz ~= 0 then return false end -- feet only, no aerial grabs
   local max_z = p.is_gk and matchdata.GK_CATCH_MAX_Z or balldata.PICKUP_MAX_Z
   local radius = p.is_gk and matchdata.GK_CATCH_RADIUS or balldata.PICKUP_RADIUS

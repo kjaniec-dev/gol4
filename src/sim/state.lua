@@ -36,8 +36,9 @@ end
 
 function state.serialize(world)
   local movement = require("src.data.movement")
+  local md = require("src.data.match")
   local lines = {
-    "gol4-state-v7",
+    "gol4-state-v8",
     string.format("tick=%d", world.tick),
     string.format("paused=%d", world.paused and 1 or 0),
     string.format("rng=%d", world.rng.s),
@@ -47,6 +48,12 @@ function state.serialize(world)
     string.format("controlled=%d", world.controlled),
     string.format("players=%d", #world.players),
   }
+  -- Physical controller input history (review F-04): drives future START edge
+  -- detection, so it is future-affecting and must be hashed. Stored as a copy of
+  -- the per-controller masks (never the caller-owned array).
+  for i = 1, world.controllers do
+    lines[#lines + 1] = string.format("ctrl%d=%d", i, world._ctrl_prev[i])
+  end
   if world.match then
     local m = world.match
     lines[#lines + 1] = "match=1"
@@ -72,6 +79,11 @@ function state.serialize(world)
     lines[#lines + 1] = string.format("m.switch=%d", m.switch_tick)
     lines[#lines + 1] = string.format("m.atk1=%d", m.attack[1])
     lines[#lines + 1] = string.format("m.atk2=%d", m.attack[2])
+    -- Formation identity drives home_pos at every kickoff (review F-04 audit);
+    -- the original first-half kickoff team fixes second-half ownership (F-05).
+    lines[#lines + 1] = string.format("m.form1=%d", md.FORMATION_CODE[m.teams[1].formation] or 0)
+    lines[#lines + 1] = string.format("m.form2=%d", md.FORMATION_CODE[m.teams[2].formation] or 0)
+    lines[#lines + 1] = string.format("m.firstkick=%d", m.first_kick_team)
   else
     lines[#lines + 1] = "match=0"
   end

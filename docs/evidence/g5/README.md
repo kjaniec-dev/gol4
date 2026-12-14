@@ -38,3 +38,10 @@ All gameplay tuning is **PROVISIONAL (ESTIMATED)**; the match *model* is DOCUMEN
 (S1/S2/S4/S6/S7/S8/S17) and the HUD character is SCREENSHOT-MEASURED (DOCUMENTED) from
 S21. **Nothing is VERIFIED** — no emulator was run. See `docs/PARITY_MATRIX.md` (G5 note)
 and `docs/REFERENCE_SPEC.md` §17.
+
+## Regeneration history
+
+- **G5 review remediation (2026-12-14):** all screenshots + the gameplay GIF regenerated after the
+  F-01..F-06 fixes (incapacitation, input handoff / phase re-baseline, ordered keeper clamp, canonical
+  v8, second-half kickoff ownership, octant-targeted passing/shooting). The approved three-panel HUD,
+  pixel font and original placeholder assets are unchanged (no art redesign).

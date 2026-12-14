@@ -14,6 +14,7 @@ local md = require("src.data.match")
 local roster = require("src.data.roster")
 local ballmod = require("src.sim.ball")
 local movement = require("src.data.movement")
+local input = require("src.sim.input")
 
 local match = {}
 
@@ -65,6 +66,10 @@ function match.setup(world, opts)
     restart_x = fx.from_int(pitch.CENTER_X), restart_y = fx.from_int(pitch.CENTER_Y),
     restart_taker = captain_id(1),
     kick_team = 1,
+    -- Original first-half kickoff team (review F-05). NEVER overwritten by
+    -- post-goal kickoffs; the second half always kicks off to the opposite team
+    -- regardless of goals scored. Canonical (future-affecting).
+    first_kick_team = 1,
     last_goal = { team = 0, player = 0, own = false },
     result = 0, pk_hook = false,
     switch_tick = -1000,
@@ -119,6 +124,7 @@ function match.begin_kickoff(world, kick_team)
     p.gait = movement.GAIT_IDLE
     p.state = movement.STATE.IDLE
     p.tap_dir, p.tap_tick = -1, -1000
+    p.pend_a, p.pend_b = -1000, -1000 -- no stale action intents across kickoff (F-02)
     p.land_timer, p.action_timer, p.action = 0, 0, 0
     p.down_timer, p.getup_timer = 0, 0
     p.ai_mask, p.ai_rel, p.ai_hold, p.ai_action = 0, 0, 0, 0
@@ -142,10 +148,13 @@ function match.begin_kickoff(world, kick_team)
   world.controlled = captain_id(1)
 end
 
+-- Nearest eligible field player (review F-01): downed AND getting-up players are
+-- incapacitated, so they are never preferred for switching / set-piece takers.
 local function nearest_field(world, team, x, y, exclude)
   local best, best_d2 = nil, nil
   for _, p in ipairs(world.players) do
-    if p.team == team and not p.is_gk and p.id ~= exclude and p.down_timer == 0 then
+    if p.team == team and not p.is_gk and p.id ~= exclude
+        and p.down_timer == 0 and p.getup_timer == 0 then
       local d2 = ballmod.dist2(p.x, p.y, x, y)
       if not best or d2 < best_d2 then best, best_d2 = p, d2 end
     end
@@ -184,6 +193,16 @@ function match.set_controlled(world, id)
   -- fresh tap memory so a switch never inherits a stale dash (pause-resume rule)
   p.tap_dir, p.tap_tick = -1, -1000
   p.pend_a, p.pend_b = -1000, -1000
+  -- Responsive held movement across a handoff (review F-02): if a direction is
+  -- held on the physical controller right now, seed walk so the newly controlled
+  -- player moves immediately instead of sitting idle. Button edges read physical
+  -- controller history (sim.step), so a held A/B never fabricates a pass/shot;
+  -- fresh tap memory means no artificial dash/hustle either.
+  local cm = world._ctrl_prev[1] or 0
+  local dx, dy = movement.dir_from_mask(cm, input)
+  if movement.octant(dx, dy) >= 0 and p.gait == movement.GAIT_IDLE then
+    p.gait = movement.GAIT_WALK
+  end
 end
 
 -- Award a goal exactly once. scoring_team computed from the crossed side; own
@@ -220,6 +239,15 @@ local function place_restart(world, kind, team, x, y, taker)
   tk.px, tk.py = x, y
   tk.vx, tk.vy, tk.vz, tk.z = 0, 0, 0, 0
   tk.down_timer, tk.getup_timer = 0, 0
+  -- Reset stale restart/action state on placement (review F-02/F-05): the taker
+  -- starts clean, and no player carries a pending intent across the boundary.
+  tk.gait, tk.state = movement.GAIT_IDLE, movement.STATE.IDLE
+  tk.tap_dir, tk.tap_tick = -1, -1000
+  tk.pend_a, tk.pend_b = -1000, -1000
+  tk.action, tk.action_timer = 0, 0
+  for _, p in ipairs(world.players) do
+    p.pend_a, p.pend_b = -1000, -1000
+  end
   ballmod.give(b, taker)
 end
 
@@ -285,6 +313,21 @@ local function end_half(world)
   end
 end
 
+-- Re-baseline held movement when a non-live phase becomes live (review F-02).
+-- A direction held through kickoff / restart / half-time must walk on the first
+-- live tick instead of being consumed as a stale edge while play was suspended.
+-- Same rule as pause-resume: fresh tap memory, clear pending intents, seed walk.
+function match.rebaseline_held(world)
+  for _, p in ipairs(world.players) do
+    p.tap_dir, p.tap_tick = -1, -1000
+    p.pend_a, p.pend_b = -1000, -1000
+    local dx, dy = movement.dir_from_mask(p.mask, input)
+    if movement.octant(dx, dy) >= 0 and p.gait == movement.GAIT_IDLE then
+      p.gait = movement.GAIT_WALK
+    end
+  end
+end
+
 -- Advance the match state machine one tick (called after ball physics/pickup).
 function match.tick(world)
   local m = world.match
@@ -300,7 +343,10 @@ function match.tick(world)
     local limit = md.HALF_TICKS + md.stoppage_ticks(m.half_goals[1])
     if m.clock >= limit then end_half(world) end
   elseif m.phase == PH.KICKOFF or m.phase == PH.RESTART then
-    if m.phase_timer == 0 then m.phase = PH.PLAY end
+    if m.phase_timer == 0 then
+      m.phase = PH.PLAY
+      match.rebaseline_held(world) -- held direction works once play resumes (F-02)
+    end
   elseif m.phase == PH.GOAL then
     if m.phase_timer == 0 then match.begin_kickoff(world, m.restart_team) end
   elseif m.phase == PH.HALFTIME then
@@ -308,8 +354,9 @@ function match.tick(world)
       m.half = 2
       m.clock = 0
       m.half_goals = { 0, 0 }
-      -- second half: the other team kicks off, sides switch
-      match.begin_kickoff(world, (m.kick_team == 1) and 2 or 1)
+      -- second half: the OTHER team kicks off (opposite the original first-half
+      -- kickoff team, regardless of goals scored — review F-05), sides switch
+      match.begin_kickoff(world, (m.first_kick_team == 1) and 2 or 1)
     end
   end
   -- FULLTIME holds until rematch (sim.reset / scene restart).

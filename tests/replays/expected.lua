@@ -120,20 +120,61 @@
 --   g5-fullmatch:  9fdb50d9 (idle-human match to FULL TIME, terminates, result 2)
 --   g5-smoke:      2b666bb9 (runtime smoke mirrors g5-human-goal)
 -- All hashes independently re-verified with exact-integer Python (FNV-1a-add).
+--
+-- G5 review remediation (2026-12-14): hashes regenerated for TWO reasons.
+-- (1) Canonical serialization grew v7 -> v8 (review F-04/F-05): the physical
+--     controller input history (ctrl1..N, future-affecting START edges, stored as
+--     a copy never the caller array), formation identity (m.form1/m.form2 stable
+--     codes, drives home_pos at every kickoff) and the original first-half kickoff
+--     team (m.firstkick, fixes second-half ownership) are now hashed. AI target
+--     midpoints use explicit integer halving (fx.div) so no fractional Q8.8 value
+--     is silently truncated by serialization.
+-- (2) Legitimate G5 behavior changes (reviews F-01/F-02/F-03/F-06): incapacitated
+--     players can no longer act / pick up / be switched to and drop the ball on
+--     knockdown; held movement re-baselines across kickoff/restart/half-time and
+--     control handoffs read physical controller history (no artificial actions);
+--     non-live phases freeze the ball (FULLTIME fully frozen); the right-side
+--     keeper clamp bounds are ordered (mirrored interception works); targeted
+--     passes/shots snap to the nearest kick octant instead of per-axis signs.
+-- The nine G1-G4 replays are SERIALIZATION-ONLY changes: stripping the v8
+-- additions (ctrl*, m.form1/m.form2/m.firstkick) from each final state reproduces
+-- its G5 v7 hash EXACTLY (verified for all nine; training runs no AI/match/combat,
+-- so trajectories are untouched). The g2-scroll camera trace is UNCHANGED.
+--   g1-smoke:               7196176e (G5) -> b027dbfe (v8 serialization only)
+--   g1-four-player:         8dee6179 (G5) -> 1c2644e9 (v8 serialization only)
+--   g2-scroll:              a542fcec (G5) -> afb0debc (v8 serialization only)
+--   g3-movement:            433472cf (G5) -> 95cd2e7f (v8 serialization only)
+--   g3-jump:                90ade28d (G5) -> 0d15c731 (v8 serialization only)
+--   g4-ball-physics:        a7bfcefc (G5) -> 58c49628 (v8 serialization only)
+--   g4-dribbling:           31eba5f9 (G5) -> c27088c5 (v8 serialization only)
+--   g4-possession-transfer: 5205974a (G5) -> f3da879a (v8 serialization only)
+--   g4-smoke:               ae40da78 (G5) -> a564fbe8 (v8 serialization only)
+-- G5 replays change from BOTH v8 serialization and the behavior fixes above:
+--   g5-kickoff:    70421c44 -> 2cb22070 (kickoff -> play; held-input re-baseline)
+--   g5-human-goal: 2b666bb9 -> cdb212dd (octant-targeted shot still scores 1-0;
+--                  the decisive SHOOT is taken by the human-controlled captain)
+--   g5-ai-goal:    de6c97d0 -> 50ac5175 (idle human -> AI goal, 0-1)
+--   g5-setpieces:  65b1ab34 -> 21c99a0d (pass out -> throw-in consumed once)
+--   g5-fullmatch:  9fdb50d9 -> fbb9526c (idle-human match to FULL TIME, result 2;
+--                  bound 17000 -> 20000 ticks: accurate AI targeting scores more
+--                  vs idle, so seed 3 hits the stoppage cap in both halves =
+--                  18180 ticks; FULLTIME is frozen so extra ticks are stable)
+--   g5-smoke:      2b666bb9 -> cdb212dd (runtime smoke mirrors g5-human-goal)
+-- All hashes independently re-verified with exact-integer Python (FNV-1a-add).
 return {
-  ["g1-smoke"] = "7196176e",
-  ["g1-four-player"] = "8dee6179",
-  ["g2-scroll"] = "a542fcec",
-  ["g3-movement"] = "433472cf",
-  ["g3-jump"] = "90ade28d",
-  ["g4-ball-physics"] = "a7bfcefc",
-  ["g4-dribbling"] = "31eba5f9",
-  ["g4-possession-transfer"] = "5205974a",
-  ["g4-smoke"] = "ae40da78",
-  ["g5-kickoff"] = "70421c44",
-  ["g5-human-goal"] = "2b666bb9",
-  ["g5-ai-goal"] = "de6c97d0",
-  ["g5-setpieces"] = "65b1ab34",
-  ["g5-fullmatch"] = "9fdb50d9",
-  ["g5-smoke"] = "2b666bb9",
+  ["g1-smoke"] = "b027dbfe",
+  ["g1-four-player"] = "1c2644e9",
+  ["g2-scroll"] = "afb0debc",
+  ["g3-movement"] = "95cd2e7f",
+  ["g3-jump"] = "0d15c731",
+  ["g4-ball-physics"] = "58c49628",
+  ["g4-dribbling"] = "c27088c5",
+  ["g4-possession-transfer"] = "f3da879a",
+  ["g4-smoke"] = "a564fbe8",
+  ["g5-kickoff"] = "2cb22070",
+  ["g5-human-goal"] = "cdb212dd",
+  ["g5-ai-goal"] = "50ac5175",
+  ["g5-setpieces"] = "21c99a0d",
+  ["g5-fullmatch"] = "fbb9526c",
+  ["g5-smoke"] = "cdb212dd",
 }

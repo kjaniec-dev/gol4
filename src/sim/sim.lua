@@ -142,13 +142,26 @@ local function takeoff(p, dir, dx, dy)
 end
 
 -- G5 minimal knockdown (full combat G8). Incapacitated, then a get-up crouch.
-local function knockdown(p)
+-- Consistent possession loss (review F-01): a knocked-down carrier drops the
+-- ball at its feet; stale action intents and tap memory are cleared so nothing
+-- fires during incapacity or leaks out after recovery.
+local function knockdown(world, p)
   p.down_timer = md.DOWN_TICKS
   p.getup_timer = 0
   p.vx, p.vy, p.vz = 0, 0, 0
   p.z = 0
   p.gait = movement.GAIT_IDLE
   p.action, p.action_timer = balldata.ACTION.NONE, 0
+  p.pend_a, p.pend_b = -1000, -1000
+  p.tap_dir, p.tap_tick = -1, -1000
+  local b = world.ball
+  if b.owner == p.id then
+    b.owner = 0
+    b.state = balldata.STATE.ROLL
+    b.vx, b.vy, b.vz = 0, 0, 0
+    b.z = 0
+    b.touch_timer = 0
+  end
 end
 
 -- Advance one player's movement by one tick. Pure fixed-point; deterministic.
@@ -171,6 +184,14 @@ local function step_player(p, prev_mask, mask, tick, has_ball)
     p.getup_timer = p.getup_timer - 1
     p.vx, p.vy = 0, 0
     p.state = movement.STATE.GETUP
+    if p.getup_timer == 0 then
+      -- Recovery complete (review F-01): a direction held through the down /
+      -- get-up must walk immediately on the next live tick (same re-baseline
+      -- rule as pause-resume). Fresh tap memory so no stale dash leaks out.
+      local dx, dy = movement.dir_from_mask(mask, input)
+      if movement.octant(dx, dy) >= 0 then p.gait = movement.GAIT_WALK end
+      p.tap_dir, p.tap_tick = -1, -1000
+    end
     clamp_pos(p)
     return
   end
@@ -256,10 +277,13 @@ local function can_kick_free(b, p, tick)
   return ballmod.dist2(b.x, b.y, p.x, p.y) <= balldata.radius2(balldata.KICK_RADIUS)
 end
 
--- Octant direction from p toward a world target (integer per axis).
+-- Direction from p toward a world target, snapped to the nearest of the eight
+-- arcade kick octants (review F-06). Per-axis sign snapping turned any tiny
+-- vertical offset into a 45-degree kick; the octant boundary test keeps a
+-- mostly-horizontal target horizontal so passes/shots meaningfully reach the
+-- selected teammate / goal mouth. Pure integer math (src.sim.ball.aim_unit).
 local function aim_dir(p, tx, ty)
-  local dx = (tx > p.x) and 1 or (tx < p.x) and -1 or 0
-  local dy = (ty > p.y) and 1 or (ty < p.y) and -1 or 0
+  local dx, dy = ballmod.aim_unit(tx - p.x, ty - p.y)
   if dx == 0 and dy == 0 then
     return balldata.face_dir(p.face)
   end
@@ -286,13 +310,13 @@ local function do_pass(world, p, fdx, fdy, tick)
         and ballmod.dist2(b.x, b.y, p.x, p.y) <= balldata.radius2(balldata.TACKLE_RANGE) then
       -- G5: a keeper is immune to direct attacks (DOCUMENTED S4) -> attacker down.
       if world.match and carrier.is_gk then
-        knockdown(p)
+        knockdown(world, p)
         p.action, p.action_timer = balldata.ACTION.SLIDE, balldata.SLIDE_TICKS
         return
       end
       ballmod.give(b, p.id)
       p.action, p.action_timer = balldata.ACTION.SLIDE, balldata.SLIDE_TICKS
-      if world.match then knockdown(carrier) end
+      if world.match then knockdown(world, carrier) end
     end
   elseif can_kick_free(b, p, tick) then
     ballmod.kick(b, p.id, fdx, fdy, balldata.PASS_SPEED, balldata.PASS_VZ, tick)
@@ -316,13 +340,11 @@ local function do_shot(world, p, fdx, fdy, tick)
     if carrier.team ~= p.team and carrier.z == 0 and carrier.vz == 0
         and ballmod.dist2(b.x, b.y, p.x, p.y) <= balldata.radius2(md.SHOULDER_RANGE) then
       if carrier.is_gk then
-        knockdown(p)
+        knockdown(world, p)
       elseif p.power >= carrier.power then
-        knockdown(carrier)
-        b.owner = 0
-        b.state = balldata.STATE.ROLL
+        knockdown(world, carrier) -- drops the ball (consistent possession loss)
       else
-        knockdown(p)
+        knockdown(world, p)
       end
       p.action, p.action_timer = balldata.ACTION.SLIDE, balldata.SLIDE_TICKS
     end
@@ -333,53 +355,65 @@ local function resolve_actions(world, prev_masks, masks, tick)
   local b = world.ball
   for i, p in ipairs(world.players) do
     local mask, prev = masks[i], prev_masks[i]
-    local a_now, b_now = input.has(mask, "a"), input.has(mask, "b")
-    local a_new = a_now and not input.has(prev, "a")
-    local b_new = b_now and not input.has(prev, "b")
-    if a_new then p.pend_a = tick end
-    if b_new then p.pend_b = tick end
-
-    local dx, dy = movement.dir_from_mask(mask, input)
-    local dir = movement.octant(dx, dy)
-    local face = (dir >= 0) and dir or p.face
-    local fdx, fdy = balldata.face_dir(face)
-    local grounded = (p.z == 0 and p.vz == 0)
-    local has_ball = (b.owner == p.id)
-
-    local ab_new = a_now and b_now
-      and not (input.has(prev, "a") and input.has(prev, "b"))
-    if ab_new then
+    if p.down_timer > 0 or p.getup_timer > 0 then
+      -- Incapacitated (review F-01): a downed / getting-up player cannot pass,
+      -- shoot, float, tackle or jump with the ball. Pending intents are cleared
+      -- every tick so nothing fires during incapacity or leaks out after
+      -- recovery; an existing pose timer still expires for presentation.
       p.pend_a, p.pend_b = -1000, -1000
-      if has_ball and grounded and p.land_timer == 0 and p.action_timer == 0 then
-        if dir >= 0 and (p.gait >= movement.GAIT_DASH or dy ~= 0) then
-          takeoff(p, dir, dx, dy)
-        elseif dx ~= 0 then
-          ballmod.kick(b, p.id, (dx > 0) and 1 or -1, 0,
-            balldata.HEEL_SPEED, balldata.HEEL_VZ, tick)
-          p.action, p.action_timer = balldata.ACTION.KICK, balldata.KICK_RECOVER
-        else
-          ballmod.kick(b, p.id, 0, 0, 0, balldata.FLOAT_VZ, tick)
-          p.action, p.action_timer = balldata.ACTION.KICK, balldata.KICK_RECOVER
+      if p.action_timer > 0 then
+        p.action_timer = p.action_timer - 1
+        if p.action_timer == 0 then p.action = balldata.ACTION.NONE end
+      end
+    else
+      local a_now, b_now = input.has(mask, "a"), input.has(mask, "b")
+      local a_new = a_now and not input.has(prev, "a")
+      local b_new = b_now and not input.has(prev, "b")
+      if a_new then p.pend_a = tick end
+      if b_new then p.pend_b = tick end
+
+      local dx, dy = movement.dir_from_mask(mask, input)
+      local dir = movement.octant(dx, dy)
+      local face = (dir >= 0) and dir or p.face
+      local fdx, fdy = balldata.face_dir(face)
+      local grounded = (p.z == 0 and p.vz == 0)
+      local has_ball = (b.owner == p.id)
+
+      local ab_new = a_now and b_now
+        and not (input.has(prev, "a") and input.has(prev, "b"))
+      if ab_new then
+        p.pend_a, p.pend_b = -1000, -1000
+        if has_ball and grounded and p.land_timer == 0 and p.action_timer == 0 then
+          if dir >= 0 and (p.gait >= movement.GAIT_DASH or dy ~= 0) then
+            takeoff(p, dir, dx, dy)
+          elseif dx ~= 0 then
+            ballmod.kick(b, p.id, (dx > 0) and 1 or -1, 0,
+              balldata.HEEL_SPEED, balldata.HEEL_VZ, tick)
+            p.action, p.action_timer = balldata.ACTION.KICK, balldata.KICK_RECOVER
+          else
+            ballmod.kick(b, p.id, 0, 0, 0, balldata.FLOAT_VZ, tick)
+            p.action, p.action_timer = balldata.ACTION.KICK, balldata.KICK_RECOVER
+          end
         end
       end
-    end
 
-    if p.pend_a >= 0 and (tick - p.pend_a) >= balldata.AB_WINDOW then
-      p.pend_a = -1000
-      if grounded and p.land_timer == 0 and p.action_timer == 0 then
-        do_pass(world, p, fdx, fdy, tick)
+      if p.pend_a >= 0 and (tick - p.pend_a) >= balldata.AB_WINDOW then
+        p.pend_a = -1000
+        if grounded and p.land_timer == 0 and p.action_timer == 0 then
+          do_pass(world, p, fdx, fdy, tick)
+        end
       end
-    end
-    if p.pend_b >= 0 and (tick - p.pend_b) >= balldata.AB_WINDOW then
-      p.pend_b = -1000
-      if grounded and p.land_timer == 0 and p.action_timer == 0 then
-        do_shot(world, p, fdx, fdy, tick)
+      if p.pend_b >= 0 and (tick - p.pend_b) >= balldata.AB_WINDOW then
+        p.pend_b = -1000
+        if grounded and p.land_timer == 0 and p.action_timer == 0 then
+          do_shot(world, p, fdx, fdy, tick)
+        end
       end
-    end
 
-    if p.action_timer > 0 then
-      p.action_timer = p.action_timer - 1
-      if p.action_timer == 0 then p.action = balldata.ACTION.NONE end
+      if p.action_timer > 0 then
+        p.action_timer = p.action_timer - 1
+        if p.action_timer == 0 then p.action = balldata.ACTION.NONE end
+      end
     end
   end
 end
@@ -410,12 +444,20 @@ function sim.step(world, masks)
   input.validate(masks)
   assert(#masks == world.controllers, "input controller count mismatch")
 
+  -- Entity input history (last tick's effective mask) for AI / training edges.
   local prev = {}
   for i, p in ipairs(world.players) do
     prev[i] = p.mask
   end
-  local events = input.frame(world._ctrl_prev, masks)
-  world._ctrl_prev = masks
+  -- Physical controller history is SEPARATE from entity history (review F-02):
+  -- it drives START edges and, in match, the controlled entity's button edges,
+  -- so an AI->human handoff never reads stale AI input as a fresh press. Keep a
+  -- canonical COPY; never retain the caller-owned mask array (review F-04).
+  local ctrl_prev = world._ctrl_prev
+  local events = input.frame(ctrl_prev, masks)
+  local ctrl_copy = {}
+  for i = 1, world.controllers do ctrl_copy[i] = masks[i] end
+  world._ctrl_prev = ctrl_copy
   world.last_events = events
 
   local eff = effective_masks(world, masks)
@@ -459,6 +501,13 @@ function sim.step(world, masks)
     for i, p in ipairs(world.players) do
       p.mask = eff[i]
     end
+    -- The controlled entity reads PHYSICAL controller history for its edges
+    -- (movement taps + A/B/AB), not its previous AI mask. On a handoff tick a
+    -- controller-held button is therefore not a new edge (no artificial pass /
+    -- shot / jump); set_controlled seeds walk so held movement stays responsive.
+    for i, p in ipairs(world.players) do
+      if p.id == world.controlled then prev[i] = ctrl_prev[1] end
+    end
   end
 
   -- During non-live match phases entities hold position (setup / celebration).
@@ -475,12 +524,19 @@ function sim.step(world, masks)
     resolve_actions(world, prev, eff, world.tick)
   end
 
-  if b.owner ~= 0 then
-    ballmod.step_held(b, world.players[b.owner], world.tick)
+  if live then
+    if b.owner ~= 0 then
+      ballmod.step_held(b, world.players[b.owner], world.tick)
+    else
+      ballmod.step_free(b, world.tick)
+    end
+    ballmod.resolve_pickup(b, world.players, world.tick)
   else
-    ballmod.step_free(b, world.tick)
+    -- Non-live presentation (review F-02): the ball holds at its placement /
+    -- celebration spot; no physics, no pickup, no boundary events. FULLTIME is
+    -- fully frozen (no gameplay continues, the final result never changes).
+    b.px, b.py, b.pz = b.x, b.y, b.z
   end
-  ballmod.resolve_pickup(b, world.players, world.tick)
 
   if world.match then
     matchmod.tick(world)

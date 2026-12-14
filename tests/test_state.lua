@@ -23,10 +23,10 @@ return {
   { name = "state: canonical serialization of a known world", fn = function()
     local w = sim.new({ seed = 0, players = 1 })
     sim.step(w, { 0 })
-    -- G5: format v7 adds controllers/controlled, the match block (match=0 in
-    -- training), per-player team/AI/combat fields and the ball swept-line record.
-    local expected = "gol4-state-v7\n"
-      .. "tick=1\npaused=0\nrng=0\ncontrollers=1\ncontrolled=0\nplayers=1\nmatch=0\n"
+    -- G5 review (F-04): format v8 adds the physical controller input history
+    -- (ctrl1), formation identity + first-half kickoff team (match block only).
+    local expected = "gol4-state-v8\n"
+      .. "tick=1\npaused=0\nrng=0\ncontrollers=1\ncontrolled=0\nplayers=1\nctrl1=0\nmatch=0\n"
       .. "p1.x=65536\np1.y=28672\np1.z=0\np1.vx=0\np1.vy=0\np1.vz=0\n"
       .. "p1.face=2\np1.gait=0\np1.state=0\np1.tap_dir=-1\np1.tap_tick=-1000\np1.last_dir=-1000\n"
       .. "p1.land=0\np1.mask=0\np1.rank=2\n"
@@ -45,29 +45,26 @@ return {
   { name = "state: canonical hash golden for known world", fn = function()
     local w = sim.new({ seed = 0, players = 1 })
     sim.step(w, { 0 })
-    -- v7 (G5): controllers/controlled + match block + team/AI/combat + line record.
-    -- Independently re-verified with exact-integer Python (FNV-1a-add).
-    T.eq(state.hash(w), "9dcb9ebb")
+    -- v8 (G5 review): v7 + controller history (ctrl1). Independently re-verified
+    -- with exact-integer Python (FNV-1a-add).
+    T.eq(state.hash(w), "dcb535bd")
   end },
-  { name = "state: stripping v7 additions reproduces the v6 hash (G1-G4 unchanged)", fn = function()
+  { name = "state: stripping v8 additions reproduces the v7 hash (G1-G4 unchanged)", fn = function()
     local w = sim.new({ seed = 0, players = 1 })
     sim.step(w, { 0 })
     local s = state.serialize(w)
     local out = {}
     for line in s:gmatch("[^\n]+") do
-      local skip = line:match("^controllers=") or line:match("^controlled=") or line:match("^match=")
-        or line:match("^p%d+%.team=") or line:match("^p%d+%.slot=") or line:match("^p%d+%.gk=")
-        or line:match("^p%d+%.power=") or line:match("^p%d+%.home_") or line:match("^p%d+%.atk=")
-        or line:match("^p%d+%.ai_") or line:match("^p%d+%.down=") or line:match("^p%d+%.getup=")
-        or line:match("^ball%.line_")
-      if line == "gol4-state-v7" then
-        out[#out + 1] = "gol4-state-v6"
+      local skip = line:match("^ctrl%d+=") or line:match("^m%.form1=")
+        or line:match("^m%.form2=") or line:match("^m%.firstkick=")
+      if line == "gol4-state-v8" then
+        out[#out + 1] = "gol4-state-v7"
       elseif not skip then
         out[#out + 1] = line
       end
     end
-    local v6 = table.concat(out, "\n") .. "\n"
-    T.eq(state.hash_hex(v6), "ceb1256f", "v6 behavior must be byte-identical under v7")
+    local v7 = table.concat(out, "\n") .. "\n"
+    T.eq(state.hash_hex(v7), "9dcb9ebb", "v7 behavior must be byte-identical under v8")
   end },
   { name = "state: serialization is integer-only and order-stable", fn = function()
     local w = sim.new({ seed = 7, players = 4 })
@@ -76,7 +73,7 @@ return {
     local s2 = state.serialize(w)
     T.eq(s1, s2)
     for line in s1:gmatch("[^\n]+") do
-      if line ~= "gol4-state-v7" then
+      if line ~= "gol4-state-v8" then
         T.ok(line:match("=%-?%d+$"), "non-integer value in line: " .. line)
       end
     end
@@ -154,6 +151,75 @@ return {
       local h0 = state.hash(w)
       w.players[1][f] = w.players[1][f] + 1
       T.neq(state.hash(w), h0, "p1." .. f .. " must be canonical")
+    end
+  end },
+  -- G5 review F-04: physical controller history is future-affecting (START edges)
+  -- and must be canonical; it must be a COPY, never the caller-owned mask array.
+  { name = "state: controller input history is hashed (F-04)", fn = function()
+    local w = sim.new({ seed = 1, match = true })
+    local h0 = state.hash(w)
+    w._ctrl_prev[1] = w._ctrl_prev[1] + 64 -- a held START changes future edges
+    T.neq(state.hash(w), h0, "ctrl history must be canonical")
+  end },
+  { name = "state: controller history is a copy, not the caller array (F-04)", fn = function()
+    local input = require("src.sim.input")
+    local w = sim.new({ seed = 1, match = true })
+    local masks = { 0 }
+    sim.step(w, masks)
+    masks[1] = input.mask({ "start" }) -- caller mutates its own array afterwards
+    T.eq(w._ctrl_prev[1], 0, "world must not alias the caller-owned mask array")
+  end },
+  { name = "state: formation identity is hashed (F-04 audit)", fn = function()
+    local w1 = sim.new({ seed = 1, match = true })
+    local w2 = sim.new({ seed = 1, match = true })
+    -- replace the team table (do not mutate the shared roster config)
+    w2.match.teams[1] = { formation = "1-2-2" }
+    T.neq(state.hash(w1), state.hash(w2), "formation identity must be canonical")
+  end },
+  { name = "state: first-half kickoff team is hashed (F-05)", fn = function()
+    local w = sim.new({ seed = 1, match = true })
+    local h0 = state.hash(w)
+    w.match.first_kick_team = 2
+    T.neq(state.hash(w), h0, "first_kick_team must be canonical")
+  end },
+  -- G5 review F-04: every numeric simulation field must be an integer during a
+  -- representative full match (AI midpoints use explicit integer halving, so no
+  -- fractional Q8.8 value can hide from integer serialization).
+  { name = "state: all sim fields integer-only across a full match (F-04)", fn = function()
+    local function check_integers(w, where)
+      local seen = {}
+      local function walk(t, path)
+        if seen[t] then return end
+        seen[t] = true
+        for k, v in pairs(t) do
+          if type(v) == "number" then
+            T.ok(v == math.floor(v),
+              "non-integer field " .. path .. "." .. tostring(k) .. "=" .. tostring(v) .. " at " .. where)
+          elseif type(v) == "table" then
+            walk(v, path .. "." .. tostring(k))
+          end
+        end
+      end
+      walk(w, "world")
+    end
+    local w = sim.new({ seed = 3, match = true })
+    check_integers(w, "tick0")
+    for t = 1, 20000 do
+      sim.step(w, { 0 })
+      if t % 250 == 0 then check_integers(w, "tick" .. t) end
+      if w.match.phase == 5 then break end
+    end
+    check_integers(w, "fulltime")
+    T.eq(w.match.phase, 5, "reached full time")
+  end },
+  { name = "state: AI target midpoints are exact integers (F-04)", fn = function()
+    local w = sim.new({ seed = 2, match = true })
+    for _ = 1, 3000 do
+      sim.step(w, { 0 })
+      for _, p in ipairs(w.players) do
+        T.eq(p.ai_tx, math.floor(p.ai_tx), "ai_tx integer")
+        T.eq(p.ai_ty, math.floor(p.ai_ty), "ai_ty integer")
+      end
     end
   end },
 }

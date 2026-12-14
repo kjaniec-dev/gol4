@@ -142,6 +142,11 @@ match.FORMATIONS = {
 }
 match.DEFAULT_FORMATION = "2-1-2"
 
+-- Stable integer codes for canonical serialization of formation identity (review
+-- F-04). The formation template drives home_pos at every kickoff, so it is
+-- future-affecting state and must be hashed (not just the derived home_x/home_y).
+match.FORMATION_CODE = { ["2-1-2"] = 1, ["1-2-2"] = 2, ["2-2-1"] = 3 }
+
 -- Slot roles in roster order (index 6 = goalkeeper).
 match.ROLES = { "MF", "FW", "FW", "DF", "DF", "GK" }
 match.CAPTAIN_SLOT = 1
