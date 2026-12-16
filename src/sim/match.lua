@@ -11,6 +11,7 @@
 local fx = require("src.sim.fixed")
 local pitch = require("src.data.pitch")
 local md = require("src.data.match")
+local balldata = require("src.data.ball")
 local roster = require("src.data.roster")
 local ballmod = require("src.sim.ball")
 local movement = require("src.data.movement")
@@ -100,6 +101,7 @@ function match.setup(world, opts)
         ai_mask = 0, ai_tx = 0, ai_ty = 0, ai_decide = -1000,
         ai_rel = 0, ai_hold = 0, ai_action = 0,
         down_timer = 0, getup_timer = 0,
+        slide_timer = 0, -- F-07 active human slide window (canonical)
       }
     end
   end
@@ -126,7 +128,7 @@ function match.begin_kickoff(world, kick_team)
     p.tap_dir, p.tap_tick = -1, -1000
     p.pend_a, p.pend_b = -1000, -1000 -- no stale action intents across kickoff (F-02)
     p.land_timer, p.action_timer, p.action = 0, 0, 0
-    p.down_timer, p.getup_timer = 0, 0
+    p.down_timer, p.getup_timer, p.slide_timer = 0, 0, 0
     p.ai_mask, p.ai_rel, p.ai_hold, p.ai_action = 0, 0, 0, 0
     p.face = (p.attack_dir > 0) and 0 or 4
     -- kicking captain starts at the centre with the ball
@@ -176,17 +178,46 @@ function match.switch(world)
     end
   end
   if cur and cur.team == 1 and b.owner == cur.id then return end
+  -- F-07 stable control during a tackle attempt: never auto-switch while the
+  -- controlled player has a pending A/B intent (inside the combo window) or is
+  -- mid-slide. Possession-follow above still applies (a steal hands control to
+  -- the new owner, which is the desired outcome).
+  if cur and (cur.pend_a >= 0 or cur.pend_b >= 0 or cur.slide_timer > 0) then return end
+  -- F-07 follow-through: keep control on the kicker while their own shot /
+  -- float is AIRBORNE (no loose-ball yank mid-flight). Reception still hands
+  -- control to the receiver via possession-follow above; once the ball lands
+  -- (ROLL), normal loose-ball switching resumes.
+  if b.owner == 0 and b.state == balldata.STATE.FLY and b.last_touch == world.controlled then
+    return
+  end
   if (world.tick - m.switch_tick) < md.SWITCH_COOLDOWN then return end
   local best, best_d2 = nearest_field(world, 1, b.x, b.y, nil)
   if not best or best.id == world.controlled then return end
   local cur_d2 = cur and ballmod.dist2(cur.x, cur.y, b.x, b.y) or math.huge
-  if best_d2 + ballmod.radius2(md.SWITCH_HYSTERESIS) < cur_d2
+  -- F-07 drive stickiness: while the human holds a direction on the controlled
+  -- player, control only yields to a teammate under HALF the distance to the
+  -- ball (squared-distance ratio), and the far-yield rule does not apply.
+  -- Building an attack must not cost control.
+  local dx, dy = movement.dir_from_mask(cur and cur.mask or 0, input)
+  local driving = cur and movement.octant(dx, dy) >= 0
+  if driving then
+    if best_d2 * md.SWITCH_DRIVE_RATIO < cur_d2 then
+      match.set_controlled(world, best.id)
+    end
+  elseif best_d2 + ballmod.radius2(md.SWITCH_HYSTERESIS) < cur_d2
       or cur_d2 > ballmod.radius2(md.SWITCH_FAR) then
     match.set_controlled(world, best.id)
   end
 end
 
 function match.set_controlled(world, id)
+  -- F-07: human action intents belong to the controller, not the entity. Clear
+  -- the outgoing player's pending A/B so a tackle attempt never ghost-fires
+  -- from the player we switched away from (verified 1->2->1 control flap).
+  local old = world.players[world.controlled]
+  if old and old.id ~= id then
+    old.pend_a, old.pend_b = -1000, -1000
+  end
   world.controlled = id
   world.match.switch_tick = world.tick
   local p = world.players[id]
@@ -247,6 +278,7 @@ local function place_restart(world, kind, team, x, y, taker)
   tk.action, tk.action_timer = 0, 0
   for _, p in ipairs(world.players) do
     p.pend_a, p.pend_b = -1000, -1000
+    p.slide_timer = 0 -- F-07: no committed slide survives a set-piece placement
   end
   ballmod.give(b, taker)
 end

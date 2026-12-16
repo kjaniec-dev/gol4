@@ -30,6 +30,7 @@ local scenarios = {
   require("tests.replays.g5_ai_goal"),
   require("tests.replays.g5_setpieces"),
   require("tests.replays.g5_fullmatch"),
+  require("tests.replays.tackling"),
   require("src.smoke_g5"),
 }
 

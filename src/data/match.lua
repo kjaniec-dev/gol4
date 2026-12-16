@@ -82,6 +82,13 @@ match.MOUTH_Y1 = pitch.CENTER_Y + pitch.GOAL_MOUTH / 2
 match.SWITCH_COOLDOWN = 20   -- ticks between auto-switches
 match.SWITCH_HYSTERESIS = 8  -- px a candidate must be closer to steal control
 match.SWITCH_FAR = 64        -- px: beyond this the current player yields readily
+-- F-07 attack-building stickiness: while the human is actively DRIVING the
+-- controlled player (a direction is held), control only yields to a teammate
+-- whose SQUARED distance to the ball is less than 1/SWITCH_DRIVE_RATIO of the
+-- current player's (ratio 4 = the candidate must be under HALF the distance),
+-- and the SWITCH_FAR yield rule does not apply. Stops mid-run control yanks
+-- that kill attacks, at every distance scale. PROVISIONAL (ESTIMATED), queue #6.
+match.SWITCH_DRIVE_RATIO = 4
 
 -- Minimal AI (G5 placeholder; full tactical AI is G6). PROVISIONAL (ESTIMATED).
 match.AI_DECIDE_TICKS = 10   -- decision refresh cadence (staggered by id)
@@ -108,6 +115,31 @@ match.GK_BOX_DEPTH = 60      -- px: keeper never leaves this depth from goal lin
 match.DOWN_TICKS = 60        -- ticks incapacitated after a knockdown
 match.GETUP_TICKS = 24       -- crouch/get-up recovery before acting again
 match.SHOULDER_RANGE = 14    -- px: shoulder tackle reach
+
+-- F-07 human slide-tackle playability (G5 remediation; full combat is G8).
+-- PROVISIONAL (ESTIMATED): the original tackle hitboxes/reach/frames are UNKNOWN
+-- (REFERENCE_SPEC §7), so these are reference-informed playability values, NOT
+-- parity. They apply ONLY to the human-controlled player in match mode; the AI
+-- keeps the G4/G5 minimal steal (ball-only reach balldata.TACKLE_RANGE, instant
+-- check) so AI difficulty is unchanged, and training mode keeps the G4 contract
+-- byte-identical. Pending measurement queue #4.
+--   * HUMAN_TACKLE_RANGE: forgiving human slide reach, measured to the ball OR
+--     the carrier (the dribble lead puts the ball up to DRIBBLE_REACH ahead of
+--     the carrier, so ball-only reach made chase steals nearly impossible).
+--   * SLIDE_TRIGGER: max ball/carrier distance at which an A press commits a
+--     forward slide attempt instead of doing nothing.
+--   * SLIDE_ACTIVE: active steal window (ticks) -- the slide lunges forward and
+--     re-checks contact every tick, so the press does not need perfect timing.
+--   * SLIDE_RECOVER: post-slide recovery (ticks); the action gate eats A/B
+--     presses during it (fair anti-spam cost for a whiffed slide).
+--   * SLIDE_SPEED: forward lunge speed (px/tick, Q8.8). A committed slide moves
+--     the player at this speed in the facing direction; direction input is
+--     ignored while sliding (reference-informed slide character, S4/S9).
+match.HUMAN_TACKLE_RANGE = 18
+match.SLIDE_TRIGGER = 28
+match.SLIDE_ACTIVE = 8
+match.SLIDE_RECOVER = 10
+match.SLIDE_SPEED = fx.from_int(3) -- 3.0 -> 768 (a real lunge, faster than hustle)
 
 -- Formation templates (DOCUMENTED shapes 2-1-2 / 1-2-2 / 2-2-1, S1/S2/S16).
 -- Each template lists 6 slots in roster order [MF captain, FW, FW, DF, DF, GK]

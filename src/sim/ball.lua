@@ -312,6 +312,12 @@ local function at_feet(b, p)
   clamp_held(b)
 end
 
+-- F-07: a direct steal must land the ball at the stealer's feet. The human
+-- slide reach measures to the ball OR the carrier, so ownership can transfer
+-- while the ball is on the far side of the carrier (beyond CONTROL_RADIUS);
+-- without placement, step_held would instantly pop it loose again.
+ball.place_at_feet = at_feet
+
 -- One tick of POSSESSED-ball control (dribble touches / carry / idle).
 -- Returns true if control was lost this tick (ball becomes free).
 function ball.step_held(b, p, _tick)

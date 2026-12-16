@@ -193,6 +193,11 @@ Native acceptance**. "Native acceptance" applies where human/hardware comparison
   three-panel pixel HUD. Canonical v7; 435 headless tests + 8-seed full-match soak. All constants
   PROVISIONAL (ESTIMATED); nothing VERIFIED. See `PARITY_MATRIX.md` G5 note + `docs/evidence/g5/`.
   Full AI/keeper/combat remain G6/G7/G8.
+- **F-07 tackling playability addendum (2026-12-15):** owner N4 FAIL remediated within G5 scope
+  (forgiving human slide reach + committed forward slide with active steal window + visible whiff
+  recovery + stable control / attack-building switching; AI and training unchanged; canonical v9;
+  514 headless tests; new `g5-tackling` replay; `docs/evidence/g5/tackling.gif` + `f07-native/`).
+  All new tuning PROVISIONAL (ESTIMATED); nothing VERIFIED. Full combat remains G8.
 
 ### G6 — Team AI
 - **Scope:** formation templates (2-1-2/1-2-2/2-2-1), positioning, play-zone roaming, pass/shoot

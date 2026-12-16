@@ -50,6 +50,24 @@ GOL4_SHOTS_OUT=build/shots love . --shots
 `tools/emulator/mesen_capture.lua` now also captures `cam_x/cam_y` (camera scroll
 offsets) for measurement queue #1, once addresses are configured.
 
+### G5 F-07 additions (tackling playability)
+
+```sh
+# Headless deterministic tackle probe: realistic human attempts vs a moving AI
+# carrier (reach / timing / direction / gait sweeps + full-AI hunts). Used to
+# diagnose the owner N4 finding and to verify the remediation envelope.
+luajit tools/tackle_probe.lua
+
+# Render-side tackling evidence (native LÖVE engine): a whiffed slide then a
+# successful chase steal against moving AI carriers, from committed timelines.
+make evidence-tackle   # love . --tacklegif + tools/make_evidence_tackle.py
+```
+
+`tools/gif_tackle_whiff.lua` / `tools/gif_tackle.lua` are the two capture segments
+(the steal segment mirrors `tests/replays/tackling.lua`). The focused native N4
+retest driver is agent tooling (not committed), following the G5 acceptance
+precedent; its report + captures live in `docs/evidence/g5/f07-native/`.
+
 The capture scaffolds in `tools/emulator/` **refuse to run** while any RAM
 address is still the unconfigured placeholder (0x0000) — apparently valid
 measurement evidence must never come from placeholder addresses.

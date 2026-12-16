@@ -29,6 +29,7 @@ local shots
 local gif
 local g5shots
 local g5gif
+local tacklegif
 
 local function set_scene(name)
   current = scenes[name]
@@ -84,6 +85,19 @@ function love.load(args)
         tl = input.timeline(sc.ticks, sc.players, sc.events),
         t = 0, frame = 0, capture = false,
       }
+    elseif a == "--tacklegif" then
+      -- F-07 tackling evidence: two segments (miss, then steal) captured into
+      -- one frame sequence; each scenario trims its own capture window.
+      tacklegif = {
+        list = { require("tools.gif_tackle_whiff"), require("tools.gif_tackle") },
+        idx = 1, frame = 0,
+      }
+      local sc = tacklegif.list[1]
+      tacklegif.sc = sc
+      tacklegif.world = sim.from_scenario(sc)
+      tacklegif.tl = input.timeline(sc.ticks, sc.players, sc.events)
+      tacklegif.t = 0
+      tacklegif.capture = false
     end
   end
   set_scene("boot")
@@ -184,6 +198,27 @@ function love.update(dt)
     end
     return
   end
+  if tacklegif then
+    if tacklegif.t < tacklegif.sc.ticks then
+      tacklegif.t = tacklegif.t + 1
+      sim.step(tacklegif.world, tacklegif.tl[tacklegif.t])
+      local t = tacklegif.t
+      if t >= (tacklegif.sc.capture_from or 1) and t <= (tacklegif.sc.capture_to or tacklegif.sc.ticks)
+          and t % (tacklegif.sc.stride or 1) == 0 then
+        tacklegif.capture = true
+      end
+    elseif tacklegif.idx < #tacklegif.list then
+      tacklegif.idx = tacklegif.idx + 1
+      local sc = tacklegif.list[tacklegif.idx]
+      tacklegif.sc = sc
+      tacklegif.world = sim.from_scenario(sc)
+      tacklegif.tl = input.timeline(sc.ticks, sc.players, sc.events)
+      tacklegif.t = 0
+    else
+      love.event.quit(0)
+    end
+    return
+  end
   if shots then
     shots_update()
     return
@@ -241,6 +276,16 @@ function love.draw()
       g5gif.frame = g5gif.frame + 1
       local dir = os.getenv("GOL4_GIF_OUT") or "build/gif_g5"
       local f = assert(io.open(string.format("%s/frame_%04d.png", dir, g5gif.frame), "wb"))
+      f:write(screen.capture_png())
+      f:close()
+    end
+  elseif tacklegif then
+    draw.match(tacklegif.world, 1)
+    if tacklegif.capture then
+      tacklegif.capture = false
+      tacklegif.frame = tacklegif.frame + 1
+      local dir = os.getenv("GOL4_GIF_OUT") or "build/gif_tackle"
+      local f = assert(io.open(string.format("%s/frame_%04d.png", dir, tacklegif.frame), "wb"))
       f:write(screen.capture_png())
       f:close()
     end

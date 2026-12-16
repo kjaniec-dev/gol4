@@ -78,6 +78,7 @@ local function base_fields(id, x, y, rank)
     ai_mask = 0, ai_tx = x, ai_ty = y, ai_decide = -1000,
     ai_rel = 0, ai_hold = 0, ai_action = 0,
     down_timer = 0, getup_timer = 0,
+    slide_timer = 0, -- F-07 active human slide window (match only; inert in training)
   }
 end
 
@@ -148,6 +149,7 @@ end
 local function knockdown(world, p)
   p.down_timer = md.DOWN_TICKS
   p.getup_timer = 0
+  p.slide_timer = 0 -- F-07: a downed player never keeps sliding
   p.vx, p.vy, p.vz = 0, 0, 0
   p.z = 0
   p.gait = movement.GAIT_IDLE
@@ -192,6 +194,18 @@ local function step_player(p, prev_mask, mask, tick, has_ball)
       if movement.octant(dx, dy) >= 0 then p.gait = movement.GAIT_WALK end
       p.tap_dir, p.tap_tick = -1, -1000
     end
+    clamp_pos(p)
+    return
+  end
+
+  -- F-07 committed slide (match only; slide_timer is always 0 in training):
+  -- the player lunges at the fixed slide velocity in the committed facing;
+  -- direction input is ignored until the active window ends. The window is
+  -- decremented + contact-checked in resolve_actions (same tick order as the
+  -- G4 action model). Presentation: the SLIDE action pose overrides the legs.
+  if p.slide_timer > 0 then
+    p.x = p.x + p.vx
+    p.y = p.y + p.vy
     clamp_pos(p)
     return
   end
@@ -290,6 +304,47 @@ local function aim_dir(p, tx, ty)
   return dx, dy
 end
 
+-- F-07: resolve a human slide contact against the current carrier. Returns
+-- "steal", "keeper" (immunity: the attacker goes down instead) or nil. One
+-- shared eligibility contract for the immediate A check and every tick of the
+-- active slide window: opposing carrier, grounded carrier, ball at foot-control
+-- height, and reach to the ball OR the carrier (the dribble lead can put the
+-- ball on the far side of a fleeing carrier). PROVISIONAL reach, queue #4.
+local function human_contact(world, p)
+  local b = world.ball
+  if b.owner == 0 or b.owner == p.id then return nil end
+  local carrier = world.players[b.owner]
+  if carrier.team == p.team then return nil end
+  if carrier.z ~= 0 or carrier.vz ~= 0 then return nil end
+  if b.z > balldata.PICKUP_MAX_Z then return nil end
+  local r2 = ballmod.radius2(md.HUMAN_TACKLE_RANGE)
+  if ballmod.dist2(b.x, b.y, p.x, p.y) <= r2
+      or ballmod.dist2(carrier.x, carrier.y, p.x, p.y) <= r2 then
+    return carrier.is_gk and "keeper" or "steal"
+  end
+  return nil
+end
+
+-- F-07: apply a resolved human slide contact (shared by the immediate A check
+-- and the active window). Success stops the slide and transfers the ball;
+-- keeper immunity downs the attacker instead (DOCUMENTED S4).
+local function apply_human_contact(world, p, hit)
+  local b = world.ball
+  p.slide_timer = 0
+  if hit == "keeper" then
+    knockdown(world, p)
+    p.action, p.action_timer = balldata.ACTION.SLIDE, balldata.SLIDE_TICKS
+  else
+    local carrier = world.players[b.owner]
+    ballmod.give(b, p.id)
+    ballmod.place_at_feet(b, p) -- the steal lands the ball at the tackler's feet
+    b.z, b.vz = 0, 0
+    knockdown(world, carrier)
+    p.action, p.action_timer = balldata.ACTION.SLIDE, md.SLIDE_RECOVER
+    p.vx, p.vy = 0, 0
+  end
+end
+
 local function do_pass(world, p, fdx, fdy, tick)
   local b = world.ball
   if b.owner == p.id then
@@ -305,18 +360,38 @@ local function do_pass(world, p, fdx, fdy, tick)
   elseif b.owner ~= 0 then
     local carrier = world.players[b.owner]
     local eligible_team = (not world.match) or (carrier.team ~= p.team)
-    if eligible_team and carrier.z == 0 and carrier.vz == 0
-        and b.z <= balldata.PICKUP_MAX_Z
-        and ballmod.dist2(b.x, b.y, p.x, p.y) <= balldata.radius2(balldata.TACKLE_RANGE) then
-      -- G5: a keeper is immune to direct attacks (DOCUMENTED S4) -> attacker down.
-      if world.match and carrier.is_gk then
-        knockdown(world, p)
+    if eligible_team then
+      if world.match and p.id == world.controlled then
+        -- F-07 human slide: forgiving reach (ball OR carrier) with an immediate
+        -- contact check; near but out of reach, the press commits a forward
+        -- slide whose active window re-checks contact every tick (resolve_actions).
+        local hit = human_contact(world, p)
+        if hit then
+          apply_human_contact(world, p, hit)
+        else
+          local trigger = ballmod.radius2(md.SLIDE_TRIGGER)
+          if ballmod.dist2(b.x, b.y, p.x, p.y) <= trigger
+              or ballmod.dist2(carrier.x, carrier.y, p.x, p.y) <= trigger then
+            p.slide_timer = md.SLIDE_ACTIVE
+            p.action, p.action_timer = balldata.ACTION.SLIDE, md.SLIDE_ACTIVE + md.SLIDE_RECOVER
+            p.vx, p.vy = fdx * md.SLIDE_SPEED, fdy * md.SLIDE_SPEED
+          end
+        end
+      elseif carrier.z == 0 and carrier.vz == 0
+          and b.z <= balldata.PICKUP_MAX_Z
+          and ballmod.dist2(b.x, b.y, p.x, p.y) <= balldata.radius2(balldata.TACKLE_RANGE) then
+        -- G4/G5 minimal steal (training + AI, UNCHANGED): ball-only reach,
+        -- instant check. G5: a keeper is immune to direct attacks (DOCUMENTED
+        -- S4) -> attacker down.
+        if world.match and carrier.is_gk then
+          knockdown(world, p)
+          p.action, p.action_timer = balldata.ACTION.SLIDE, balldata.SLIDE_TICKS
+          return
+        end
+        ballmod.give(b, p.id)
         p.action, p.action_timer = balldata.ACTION.SLIDE, balldata.SLIDE_TICKS
-        return
+        if world.match then knockdown(world, carrier) end
       end
-      ballmod.give(b, p.id)
-      p.action, p.action_timer = balldata.ACTION.SLIDE, balldata.SLIDE_TICKS
-      if world.match then knockdown(world, carrier) end
     end
   elseif can_kick_free(b, p, tick) then
     ballmod.kick(b, p.id, fdx, fdy, balldata.PASS_SPEED, balldata.PASS_VZ, tick)
@@ -361,11 +436,21 @@ local function resolve_actions(world, prev_masks, masks, tick)
       -- every tick so nothing fires during incapacity or leaks out after
       -- recovery; an existing pose timer still expires for presentation.
       p.pend_a, p.pend_b = -1000, -1000
+      p.slide_timer = 0 -- F-07: incapacity cancels any committed slide
       if p.action_timer > 0 then
         p.action_timer = p.action_timer - 1
         if p.action_timer == 0 then p.action = balldata.ACTION.NONE end
       end
     else
+      -- F-07 active slide window: the committed lunge re-checks contact every
+      -- tick so a press does not need perfect timing. Runs for any sliding
+      -- player -- a control handoff never cancels a physically committed slide.
+      if p.slide_timer > 0 then
+        p.slide_timer = p.slide_timer - 1
+        local hit = human_contact(world, p)
+        if hit then apply_human_contact(world, p, hit) end
+      end
+
       local a_now, b_now = input.has(mask, "a"), input.has(mask, "b")
       local a_new = a_now and not input.has(prev, "a")
       local b_new = b_now and not input.has(prev, "b")

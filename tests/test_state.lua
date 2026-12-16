@@ -23,9 +23,10 @@ return {
   { name = "state: canonical serialization of a known world", fn = function()
     local w = sim.new({ seed = 0, players = 1 })
     sim.step(w, { 0 })
-    -- G5 review (F-04): format v8 adds the physical controller input history
-    -- (ctrl1), formation identity + first-half kickoff team (match block only).
-    local expected = "gol4-state-v8\n"
+    -- G5 F-07: format v9 adds the active slide window (p.slide, always 0 in
+    -- training). v8 added the physical controller input history (ctrl1),
+    -- formation identity + first-half kickoff team (match block only).
+    local expected = "gol4-state-v9\n"
       .. "tick=1\npaused=0\nrng=0\ncontrollers=1\ncontrolled=0\nplayers=1\nctrl1=0\nmatch=0\n"
       .. "p1.x=65536\np1.y=28672\np1.z=0\np1.vx=0\np1.vy=0\np1.vz=0\n"
       .. "p1.face=2\np1.gait=0\np1.state=0\np1.tap_dir=-1\np1.tap_tick=-1000\np1.last_dir=-1000\n"
@@ -33,7 +34,7 @@ return {
       .. "p1.pend_a=-1000\np1.pend_b=-1000\np1.action=0\np1.act_timer=0\n"
       .. "p1.team=0\np1.slot=0\np1.gk=0\np1.power=0\np1.home_x=65536\np1.home_y=28672\np1.atk=0\n"
       .. "p1.ai_mask=0\np1.ai_tx=65536\np1.ai_ty=28672\np1.ai_decide=-1000\n"
-      .. "p1.ai_rel=0\np1.ai_hold=0\np1.ai_action=0\np1.down=0\np1.getup=0\n"
+      .. "p1.ai_rel=0\np1.ai_hold=0\np1.ai_action=0\np1.down=0\np1.getup=0\np1.slide=0\n"
       .. "ball.x=65536\nball.y=22528\nball.z=0\nball.vx=0\nball.vy=0\nball.vz=0\n"
       .. "ball.owner=0\nball.state=0\nball.touch=0\nball.lock_player=0\nball.lock_tick=-1000\n"
       .. "ball.wet=0\nball.electrified=0\nball.buried=0\nball.out_side=0\nball.out_tick=-1000\n"
@@ -45,26 +46,24 @@ return {
   { name = "state: canonical hash golden for known world", fn = function()
     local w = sim.new({ seed = 0, players = 1 })
     sim.step(w, { 0 })
-    -- v8 (G5 review): v7 + controller history (ctrl1). Independently re-verified
-    -- with exact-integer Python (FNV-1a-add).
-    T.eq(state.hash(w), "dcb535bd")
+    -- v9 (G5 F-07): v8 + the active slide window (p1.slide=0). Independently
+    -- re-verified with exact-integer Python (FNV-1a-add).
+    T.eq(state.hash(w), "cd9d7e17")
   end },
-  { name = "state: stripping v8 additions reproduces the v7 hash (G1-G4 unchanged)", fn = function()
+  { name = "state: stripping v9 additions reproduces the v8 hash (G1-G4 unchanged)", fn = function()
     local w = sim.new({ seed = 0, players = 1 })
     sim.step(w, { 0 })
     local s = state.serialize(w)
     local out = {}
     for line in s:gmatch("[^\n]+") do
-      local skip = line:match("^ctrl%d+=") or line:match("^m%.form1=")
-        or line:match("^m%.form2=") or line:match("^m%.firstkick=")
-      if line == "gol4-state-v8" then
-        out[#out + 1] = "gol4-state-v7"
-      elseif not skip then
+      if line == "gol4-state-v9" then
+        out[#out + 1] = "gol4-state-v8"
+      elseif not line:match("^p%d+%.slide=") then
         out[#out + 1] = line
       end
     end
-    local v7 = table.concat(out, "\n") .. "\n"
-    T.eq(state.hash_hex(v7), "9dcb9ebb", "v7 behavior must be byte-identical under v8")
+    local v8 = table.concat(out, "\n") .. "\n"
+    T.eq(state.hash_hex(v8), "dcb535bd", "v8 behavior must be byte-identical under v9")
   end },
   { name = "state: serialization is integer-only and order-stable", fn = function()
     local w = sim.new({ seed = 7, players = 4 })
@@ -73,7 +72,7 @@ return {
     local s2 = state.serialize(w)
     T.eq(s1, s2)
     for line in s1:gmatch("[^\n]+") do
-      if line ~= "gol4-state-v8" then
+      if line ~= "gol4-state-v9" then
         T.ok(line:match("=%-?%d+$"), "non-integer value in line: " .. line)
       end
     end
@@ -152,6 +151,14 @@ return {
       w.players[1][f] = w.players[1][f] + 1
       T.neq(state.hash(w), h0, "p1." .. f .. " must be canonical")
     end
+  end },
+  -- F-07: the active slide window drives committed movement + steal checks, so
+  -- it is future-affecting and must be canonical.
+  { name = "state: the active slide window is hashed (F-07)", fn = function()
+    local w = sim.new({ seed = 1, match = true })
+    local h0 = state.hash(w)
+    w.players[1].slide_timer = w.players[1].slide_timer + 1
+    T.neq(state.hash(w), h0, "p1.slide_timer must be canonical")
   end },
   -- G5 review F-04: physical controller history is future-affecting (START edges)
   -- and must be canonical; it must be a COPY, never the caller-owned mask array.

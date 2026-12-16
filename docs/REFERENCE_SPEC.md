@@ -380,6 +380,14 @@ exact trigger, set-piece placement rules, stoppage formula, goal detection geome
 **UNKNOWN:** knockdown duration (frames), invincibility/get-up windows, tackle hitboxes/reach,
 damage/stun model, strength comparison formula, recovery cancel rules. → G8 measurement.
 
+**G5 F-07 playability note (2026-12-15):** the owner's N4 finding (stealing with Z excessively
+difficult in actual play) was remediated with PROVISIONAL (ESTIMATED) human-side values — forgiving
+reach to the ball OR carrier, a committed forward slide with a short active steal window, visible
+whiff feedback + fair recovery, and stable control during attempts. These are reference-informed
+playability values within the DOCUMENTED slide-tackle character (S4/S9), NOT measured parity; the
+original reach/frames remain UNKNOWN (G8). The AI keeps the minimal G4/G5 instant ball-only steal.
+See `docs/PARITY_MATRIX.md` (G5 F-07 note) + `docs/evidence/g5/f07-native/`.
+
 ---
 
 ## 8. Headers, overhead kicks, special moves
@@ -751,3 +759,23 @@ ticks (accurate AI targeting scores more vs an idle human, so seed 3 hits the st
 halves = 18180 ticks; FULLTIME is frozen). **485 headless tests** incl. dedicated F-01..F-06
 regressions and a 12-seed full-match soak (all terminate cleanly, goals == goal-events). Evidence
 regenerated: `docs/evidence/g5/`.
+
+**G5 F-07 tackling playability (2026-12-15):** owner native acceptance N4 FAIL (stealing with Z
+excessively difficult during actual gameplay; all other N items PASS on reviewed HEAD `b94f35f`).
+Investigation (`tools/tackle_probe.lua`, headless deterministic duels + full-AI hunts) found BOTH
+restrictive tuning and technical defects: single-tick steal resolution after the 3-tick A+B delay,
+ball-only 14 px reach vs a dribble lead of up to 10 px (effective chase reach ~4 px), zero feedback /
+zero cost on failed attempts, and control flapping with ghost-fired pending intents (1→2→1).
+Remediation is match-mode, human-controlled only, all values PROVISIONAL (ESTIMATED) in
+`src/data/match.lua` (queues #4/#6): forgiving reach (18 px, ball OR carrier) with the ball placed at
+the tackler's feet on a steal; a committed forward slide (trigger 28 px, speed 3.0, active window
+8 ticks re-checking contact) giving reference-informed slide character and forgiving timing; fair
+recovery (10 ticks) that eats spam; stable control during pending intents / active slides and no
+ghost intents on handoff; drive-stickiness + shot follow-through so steals build attacks (owner
+addendum). Keeper immunity, airborne eligibility, knockdown recovery and determinism preserved; AI
+tackle behavior and training G1–G4 unchanged. Canonical **v8→v9** (`p.slide`); 14/15 committed
+replays serialization-only, `g5-setpieces` also reflects drive stickiness; new `g5-tackling` golden
+replay + 26 `tests/test_tackle.lua` regressions (**514 headless tests**); 12-seed soak clean; runtime
+↔ headless hashes agree. Evidence: `docs/evidence/g5/tackling.gif` + `docs/evidence/g5/f07-native/`
+(focused native N4 retest, agent-scripted; owner macOS N4 retest outstanding). **No parity claimed;
+nothing VERIFIED.** Full combat remains G8; PR #6 stays Draft.

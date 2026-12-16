@@ -12,6 +12,7 @@ capture tick and presenting it (`love . --g5shots`); the GIF is captured frame-b
 
 ```sh
 make evidence-g5      # shots-g5 + gif-g5 + tools/make_evidence_g5.py
+make evidence-tackle  # gif-tackle + tools/make_evidence_tackle.py (F-07 tackling GIF)
 ```
 
 Requires LÖVE 11.5 + an X server / xvfb. Inputs: `build/shots/g5_*.png`,
@@ -31,6 +32,8 @@ Requires LÖVE 11.5 + an X server / xvfb. Inputs: `build/shots/g5_*.png`,
 | `g5_halftime.png` | Half-time presentation overlay. |
 | `g5_fulltime.png` | Full-time result + `A: REMATCH` prompt. |
 | `gameplay.gif` | Coherent match sequence: kickoff → hustle dribble → shot → GOAL! → conceding-team kickoff. |
+| `tackling.gif` | F-07: an UNSUCCESSFUL human tackle (early, wrong-direction press: visible committed slide, carrier escapes) then a SUCCESSFUL chase steal against a moving AI carrier (slide → active window connects → carrier down → control stable). Captured by `love . --tacklegif` from the committed `g5-tackling` / whiff timelines. |
+| `f07-native/` | Focused native N4 retest: report, screenshots and native-runtime GIF through the real interactive scene input path (agent-scripted; owner macOS retest outstanding). |
 
 ## Evidence class
 

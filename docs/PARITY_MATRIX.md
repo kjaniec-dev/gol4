@@ -105,7 +105,7 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 
 | ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
 |---|---|---|---|---|---|---|
-| CB-01 | Slide tackle steals ball | S4,S9 | DOCUMENTED | High | G8 (min G4) | Provisional (G4 minimal direct-transfer steal; G5 adds victim knockdown + keeper immunity; full combat G8) |
+| CB-01 | Slide tackle steals ball | S4,S9 | DOCUMENTED | High | G8 (min G4) | Provisional (G4 minimal direct-transfer steal; G5 adds victim knockdown + keeper immunity; G5 F-07 adds forgiving human reach (ball OR carrier) + committed forward slide with active steal window, whiff recovery + anti-spam; AI keeps the G4 ball-only instant check; full combat G8) |
 | CB-02 | Shoulder/elbow tackle; strength decides | S4,S2 | DOCUMENTED | High | G8 | Not started |
 | CB-03 | Drop kick (Jump+A) | S4 | DOCUMENTED | Medium | G8 | Not started |
 | CB-04 | Knockdown/stun + recovery (few seconds) | S7,S4 | DOCUMENTED | Medium | G8 | Provisional (G5: minimal down + get-up crouch recovery; stun/strength model G8) |
@@ -144,7 +144,7 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 
 | ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
 |---|---|---|---|---|---|---|
-| AI-01 | Control one captain; others AI | S6,S17 | DOCUMENTED | High | G6 | Provisional (G5: one controlled captain + auto-switch; minimal AI for the rest; full tactical AI G6) |
+| AI-01 | Control one captain; others AI | S6,S17 | DOCUMENTED | High | G6 | Provisional (G5: one controlled captain + auto-switch; minimal AI for the rest; G5 F-07: control stable during tackle attempts (pending-intent / mid-slide suppression, no ghost intents on handoff), drive stickiness + shot follow-through for attack building; full tactical AI G6) |
 | AI-02 | Formations 2-1-2 / 1-2-2 / 2-2-1 | S1,S2,S16 | DOCUMENTED | High | G6,G14 | Provisional (G5: 2-1-2 initial placement for both rosters; full formation/roaming system G6; conflict #1 resolved provisionally) |
 | AI-03 | Free position reassignment + suitability face | S4,S7 | DOCUMENTED | Medium | G14 | Not started |
 | AI-04 | Strategy options (offense/defense/keeper) | S1,S4,S5 | DOCUMENTED | Medium | G6,G14 | Not started |
@@ -449,3 +449,41 @@ g4-ball-physics `58c49628`, g4-dribbling `c27088c5`, g4-possession-transfer `f3d
 `21c99a0d`, g5-fullmatch `fbb9526c`, g5-smoke `cdb212dd`. **485 headless tests** incl. dedicated
 F-01..F-06 regressions; 12-seed full-match soak terminates cleanly (goals == goal-events). LÖVE runtime
 ↔ headless hashes agree (G1/G4/G5). Evidence regenerated: `docs/evidence/g5/`.
+
+**G5 F-07 tackling playability (2026-12-15, owner N4 FAIL remediation):** the owner found stealing
+with Z excessively difficult during actual gameplay (N4; N1–N3/N5–N8 PASS on reviewed HEAD
+`b94f35f`). Headless investigation (`tools/tackle_probe.lua`) classified the difficulty as BOTH
+restrictive tuning AND technical defects: (a) the steal was a single-tick check after the 3-tick A+B
+combo delay, measured to the BALL only (14 px) while the dribble lead puts the ball up to 10 px ahead
+of a fleeing carrier — effective chase reach ~4 px; (b) failed attempts produced NO slide pose, no
+movement and no recovery (zero feedback, free spam); (c) auto-switch could yank control on the press
+tick or mid-window, and a pending A ghost-fired from the outgoing player (verified 1→2→1 flap).
+Remediation (smallest effective changes, match-mode human-controlled ONLY; all values PROVISIONAL /
+ESTIMATED in `src/data/match.lua`, measurement queue #4/#6; **no parity claimed, nothing VERIFIED**):
+- **Forgiving human reach** `HUMAN_TACKLE_RANGE=18` px to the ball OR the carrier; a successful steal
+  places the ball at the tackler's feet (no control-radius pop-loose) and stops the lunge.
+- **Committed forward slide** (`SLIDE_TRIGGER=28`, `SLIDE_SPEED=3.0`, `SLIDE_ACTIVE=8`): an A press
+  near an opposing carrier commits a visible forward lunge whose active window re-checks contact
+  every tick (reference-informed slide character; exact original reach/frames UNKNOWN, G8).
+- **Fair recovery + anti-spam** (`SLIDE_RECOVER=10`): the action gate eats presses during recovery;
+  a whiff costs the full commitment. Incapacitated players never slide; knockdown cancels a slide.
+- **Stable control**: no auto-switch while an A/B intent is pending or a slide is active; handoffs
+  clear the outgoing player's pending intents (no ghost tackles); possession-follow still hands
+  control to the stealer/receiver.
+- **Attack-building switching** (owner addendum): while the human holds a direction, control only
+  yields to a teammate under HALF the distance to the ball (`SWITCH_DRIVE_RATIO=4`, far-yield
+  suppressed); control stays with the kicker while their own shot/float is airborne (follow-through).
+- **Preserved contracts**: keeper immunity (immediate AND through the window), airborne-carrier
+  eligibility, knockdown/get-up recovery, deterministic fixed-point sim. **AI difficulty unchanged**
+  (AI keeps the G4/G5 ball-only 14 px instant steal, never slides); **training G1–G4 byte-identical**.
+Canonical serialization **v8→v9** (`p.slide`, future-affecting). Goldens: 14 of 15 committed replays
+are **serialization-only** (stripping `p*.slide` reproduces each v8 hash exactly, independently
+re-verified with exact-integer Python); `g5-setpieces` also changes behaviorally (drive stickiness
+keeps control on the driving player; throw-in semantics unchanged). New `g5-tackling` golden replay
+(full-AI chase steal via the active window, seed 7) + `tests/test_tackle.lua` (26 regressions:
+directions × gaits × stationary/moving, whiff/recovery/spam, keeper/airborne/incapacitation, control
+stability, AI-unchanged, training-unchanged). **514 headless tests**; 12-seed soak clean; LÖVE runtime
+↔ headless hashes agree (G1/G4/G5). Evidence: `docs/evidence/g5/tackling.gif` (miss + steal vs moving
+carriers, native engine) + `docs/evidence/g5/f07-native/` (focused native N4 retest through the real
+interactive scene: 37 human steals / 20 slides / 17 whiffs, 29 switches, FULLTIME 10–0; agent-scripted,
+owner macOS N4 retest outstanding). Full combat remains G8; PR #6 stays Draft.

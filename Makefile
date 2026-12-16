@@ -4,7 +4,7 @@
 LUA  ?= luajit
 LOVE ?= love
 
-.PHONY: test check lint syntax run smoke shots shots-g5 gif-g5 evidence-g5 clean
+.PHONY: test check lint syntax run smoke shots shots-g5 gif-g5 evidence-g5 gif-tackle evidence-tackle clean
 
 ## Run the headless deterministic test suite
 test:
@@ -57,6 +57,14 @@ gif-g5:
 
 evidence-g5: shots-g5 gif-g5
 	python3 tools/make_evidence_g5.py
+
+## G5 F-07 tackling evidence: miss + steal GIF against moving AI carriers.
+gif-tackle:
+	@mkdir -p build/gif_tackle
+	GOL4_GIF_OUT=$(CURDIR)/build/gif_tackle $(LOVE) . --tacklegif
+
+evidence-tackle: gif-tackle
+	python3 tools/make_evidence_tackle.py
 
 clean:
 	rm -rf build
