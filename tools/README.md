@@ -68,6 +68,21 @@ make evidence-tackle   # love . --tacklegif + tools/make_evidence_tackle.py
 retest driver is agent tooling (not committed), following the G5 acceptance
 precedent; its report + captures live in `docs/evidence/g5/f07-native/`.
 
+### G5 F-08 / F-08B additions (AI fairness, pace & goal-mouth recovery)
+
+```sh
+# Headless deterministic playability probe: identical seeds + reproducible input
+# policies measure AI gait distribution / chase-radius enforcement, button press
+# EDGES, tackle frequency, acquisition grace, possession spells / re-steals, pass
+# receptions, and keeper hold / goal-mouth congestion. Run on baseline and candidate
+# to compare (the probe is nil-safe so it also runs on pre-F-08 code).
+luajit tools/f08_probe.lua 1 2 3 4 5 6
+```
+
+The F-08 native acceptance driver is agent tooling (not committed), following the
+F-07 precedent; its report + captures + probe before/after live in
+`docs/evidence/g5/f08-native/`.
+
 The capture scaffolds in `tools/emulator/` **refuse to run** while any RAM
 address is still the unconfigured placeholder (0x0000) — apparently valid
 measurement evidence must never come from placeholder addresses.

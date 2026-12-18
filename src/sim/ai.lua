@@ -9,6 +9,15 @@
 -- (never all chase at once); opponents chase / intercept / tackle / dribble /
 -- pass / shoot / recover; keepers position / catch / release. Competent enough to
 -- score against an idle human team, beatable by a human.
+--
+-- F-08 / F-08B playability (owner blocking feedback): contextual gait (support /
+-- keeper WALK; only the active chaser within AI_CHASE_RADIUS and the carrier
+-- DASH), a gait governor so no entity sprints permanently or inherits a higher
+-- gait across a control handoff, fair defensive pressure (acquisition grace +
+-- per-player tackle cooldown + committed recovery, never tackle an immune
+-- keeper), real-tick keeper hold + safe distribution, and steals that land the
+-- ball at the new owner's feet. All tuning PROVISIONAL (ESTIMATED); G6 owns the
+-- full tactical AI. Training (G1-G4) and the human G3 contract are untouched.
 
 local fx = require("src.sim.fixed")
 local pitch = require("src.data.pitch")
@@ -81,6 +90,25 @@ local function half(v)
   return fx.div(v, TWO)
 end
 
+-- F-08B: keeper distribution target. Prefer the NEAREST teammate at least
+-- GK_DIST_MIN px away so the keeper does not hand the ball straight back into a
+-- goal-mouth crowd; fall back to the nearest eligible teammate when none
+-- qualifies. Deterministic (id-ascending, strict <). PROVISIONAL.
+local function gk_release_target(world, p)
+  local best, best_d2, fallback, fb_d2 = nil, nil, nil, nil
+  for _, q in ipairs(world.players) do
+    if q.team == p.team and q.id ~= p.id and not q.is_gk
+        and q.down_timer == 0 and q.getup_timer == 0 then
+      local d2 = dist2(p.x, p.y, q.x, q.y)
+      if not fallback or d2 < fb_d2 then fallback, fb_d2 = q, d2 end
+      if d2 >= ballmod.radius2(md.GK_DIST_MIN) and (not best or d2 < best_d2) then
+        best, best_d2 = q, d2
+      end
+    end
+  end
+  return best or fallback
+end
+
 -- Goalkeeper placeholder (G7 owns full mechanics). Position on the goal line,
 -- track the ball y, catch reachable incoming balls, hold then release.
 local function gk_decide(world, p)
@@ -88,18 +116,26 @@ local function gk_decide(world, p)
   local gx = matchmod.own_goal_x(world, p.team)
   local dir = p.attack_dir
   local rest_x = fx.from_int(gx + dir * md.GK_LINE_OFF)
+  p.ai_gait = movement.GAIT_WALK -- F-08: the keeper positions at a walk, never sprints
   if b.owner == p.id then
-    p.ai_hold = p.ai_hold + 1
+    -- F-08B: count the hold in REAL simulation ticks. ai_hold stamps the tick the
+    -- keeper took possession (0 = not holding); release once GK_HOLD_TICKS have
+    -- actually elapsed. The baseline incremented ai_hold once per AI_DECIDE_TICKS,
+    -- stretching the intended 0.75 s hold into ~7.5 s of goal-mouth congestion.
+    if p.ai_hold == 0 then p.ai_hold = world.tick end
     set_target(p, rest_x, fx.from_int(pitch.CENTER_Y))
-    if p.ai_hold >= md.GK_HOLD_TICKS then
-      local mate = nearest(world, p.team, p.x, p.y, p.id)
+    if (world.tick - p.ai_hold) >= md.GK_HOLD_TICKS then
+      local mate = gk_release_target(world, p)
       if mate then
         set_target(p, mate.x, mate.y)
         p.ai_action = input.BIT.a
       else
         p.ai_action = input.BIT.b
       end
-      p.ai_hold = 0
+      -- Do NOT reset ai_hold here: if the action gate eats this release (e.g. the
+      -- keeper is still in kick recovery from a re-caught ball), the next decision
+      -- retries immediately instead of restarting a fresh ~0.75 s hold. ai_hold
+      -- clears in the non-owner branch once the ball actually leaves.
     end
     return
   end
@@ -121,6 +157,7 @@ end
 
 -- Carrier AI: dribble toward the opponent goal, shoot in range, pass under pressure.
 local function carrier_decide(world, p)
+  p.ai_gait = movement.GAIT_DASH -- F-08: the carrier attacks at a dash (a real threat)
   local gx = fx.from_int(matchmod.opp_goal_x(world, p.team))
   local gy = fx.from_int(pitch.CENTER_Y)
   local d2goal = dist2(p.x, p.y, gx, gy)
@@ -150,6 +187,8 @@ local function decide(world, p)
     if b.owner == p.id then
       carrier_decide(world, p)
     else
+      -- F-08: off-ball support WALKS into shape (never permanent sprinting).
+      p.ai_gait = movement.GAIT_WALK
       local shift = fx.from_int(md.AI_SUPPORT_SHIFT) * p.attack_dir
       local ty = fx.clamp(b.y, fx.from_int(pitch.PLAY_Y0), fx.from_int(pitch.PLAY_Y1))
       set_target(p, p.home_x + shift + jitter(world, 6), half(p.home_y + ty) + jitter(world, 6))
@@ -160,8 +199,14 @@ local function decide(world, p)
   if b.owner == 0 then
     local chaser = nearest(world, p.team, b.x, b.y, nil)
     if chaser and chaser.id == p.id then
+      -- F-08: AI_CHASE_RADIUS is ENFORCED -- the nearest chaser sprints only
+      -- within the radius; beyond it, it walks to reposition (no pitch-long dash).
+      local d2 = dist2(p.x, p.y, b.x, b.y)
+      p.ai_gait = (d2 <= ballmod.radius2(md.AI_CHASE_RADIUS))
+          and movement.GAIT_DASH or movement.GAIT_WALK
       set_target(p, b.x, b.y)
     else
+      p.ai_gait = movement.GAIT_WALK
       set_target(p, p.home_x + jitter(world, 6), p.home_y + jitter(world, 6))
     end
     return
@@ -170,11 +215,23 @@ local function decide(world, p)
   local carrier = world.players[b.owner]
   local chaser = nearest(world, p.team, carrier.x, carrier.y, nil)
   if chaser and chaser.id == p.id then
+    local d2 = dist2(p.x, p.y, carrier.x, carrier.y)
+    p.ai_gait = (d2 <= ballmod.radius2(md.AI_CHASE_RADIUS))
+        and movement.GAIT_DASH or movement.GAIT_WALK
     set_target(p, carrier.x, carrier.y)
-    if dist2(p.x, p.y, carrier.x, carrier.y) <= ballmod.radius2(md.AI_TACKLE_RANGE) then
+    -- F-08 fair defensive pressure: never tackle an immune keeper (DOCUMENTED
+    -- S4); respect the carrier's acquisition grace (AI_SETTLE_TICKS) and this
+    -- player's tackle cooldown (AI_TACKLE_COOLDOWN); only attempt within reach.
+    -- The chaser still closes and positions during the grace/cooldown -- it just
+    -- does not fire a perfectly-timed tackle every decision.
+    if not carrier.is_gk
+        and (world.tick - b.settle) >= md.AI_SETTLE_TICKS
+        and (world.tick - p.ai_tackle) >= md.AI_TACKLE_COOLDOWN
+        and d2 <= ballmod.radius2(md.AI_TACKLE_RANGE) then
       p.ai_action = input.BIT.a
     end
   else
+    p.ai_gait = movement.GAIT_WALK
     local gx = fx.from_int(matchmod.own_goal_x(world, p.team))
     set_target(p, half(p.home_x + gx) + jitter(world, 6), half(p.home_y + b.y) + jitter(world, 6))
   end
@@ -196,7 +253,14 @@ function ai.update(world)
           p.ai_action = 0
           decide(world, p)
         end
-        local mm = move_mask(p, p.ai_tx, p.ai_ty, movement.GAIT_DASH)
+        -- F-08 gait governor: an AI entity never keeps a gait higher than its
+        -- current role wants. This prevents permanent sprinting and stops a
+        -- control handoff from leaking dash/hustle into the AI (or vice versa).
+        -- Upshifts still use the G3 double-tap chain via move_mask; downshifts
+        -- are immediate. Movement itself is resolved by the shared step_player.
+        local tier = p.ai_gait
+        if p.gait > tier then p.gait = tier end
+        local mm = move_mask(p, p.ai_tx, p.ai_ty, tier)
         p.ai_mask = mm
         if decide_tick and p.ai_action ~= 0 then
           p.ai_mask = mm + p.ai_action

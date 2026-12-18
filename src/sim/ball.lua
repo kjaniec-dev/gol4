@@ -68,6 +68,9 @@ function ball.new()
     lock_player = 0,            -- kicker who cannot re-acquire until lock expires
     lock_tick = -1000,
     last_touch = 0,             -- last player to touch the ball (0 = none)
+    -- F-08: tick the current owner acquired the ball (match-only AI tackle grace;
+    -- inert -1000 in training). Canonical: it gates future AI tackle decisions.
+    settle = -1000,
     -- Environmental hooks (G11/G12): canonical flags, no G4 mechanics.
     wet = balldata.WET_DEFAULT,
     electrified = balldata.ELECTRIFIED_DEFAULT,
@@ -134,6 +137,7 @@ function ball.reset_placement(b)
   b.vx, b.vy = 0, 0
   b.touch_timer = 0
   b.lock_player, b.lock_tick = 0, -1000
+  b.settle = -1000 -- F-08: fresh placement clears the acquisition grace stamp
   b.out_side, b.out_tick = balldata.OUT.NONE, -1000
   b.out_x, b.out_y, b.out_z, b.out_player = 0, 0, 0, 0
   b.line_side, b.line_tick = balldata.OUT.NONE, -1000

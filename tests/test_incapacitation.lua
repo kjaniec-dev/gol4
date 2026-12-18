@@ -34,15 +34,6 @@ local function isolate(w, keep)
   end
 end
 
-local function free_ball_at(w, x, y)
-  local b = w.ball
-  b.owner = 0
-  b.x, b.y, b.z = fx.from_int(x), fx.from_int(y), 0
-  b.px, b.py, b.pz = b.x, b.y, 0
-  b.vx, b.vy, b.vz = 0, 0, 0
-  b.lock_player, b.lock_tick = 0, -1000
-end
-
 local cases = {}
 local function case(name, fn) cases[#cases + 1] = { name = name, fn = fn } end
 
@@ -50,7 +41,14 @@ case("incapacitated: a downed player cannot pick up a free ball", function()
   local w = live_match(1)
   local p = w.players[4]
   p.down_timer = md.DOWN_TICKS
-  free_ball_at(w, fx.to_number(p.x), fx.to_number(p.y))
+  -- place the ball at the player's EXACT Q8.8 position (a to_number->from_int
+  -- round-trip is lossy for fractional fixed-point positions).
+  local b = w.ball
+  b.owner = 0
+  b.x, b.y, b.z = p.x, p.y, 0
+  b.px, b.py, b.pz = p.x, p.y, 0
+  b.vx, b.vy, b.vz = 0, 0, 0
+  b.lock_player, b.lock_tick = 0, -1000
   sim.step(w, { 0 })
   T.neq(w.ball.owner, p.id, "downed player must not acquire the ball")
 end)
@@ -59,7 +57,12 @@ case("incapacitated: a getting-up player cannot pick up a free ball", function()
   local w = live_match(1)
   local p = w.players[4]
   p.getup_timer = md.GETUP_TICKS
-  free_ball_at(w, fx.to_number(p.x), fx.to_number(p.y))
+  local b = w.ball
+  b.owner = 0
+  b.x, b.y, b.z = p.x, p.y, 0
+  b.px, b.py, b.pz = p.x, p.y, 0
+  b.vx, b.vy, b.vz = 0, 0, 0
+  b.lock_player, b.lock_tick = 0, -1000
   sim.step(w, { 0 })
   T.neq(w.ball.owner, p.id, "getting-up player must not acquire the ball")
 end)

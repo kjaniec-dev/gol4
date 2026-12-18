@@ -34,6 +34,7 @@ Requires LÖVE 11.5 + an X server / xvfb. Inputs: `build/shots/g5_*.png`,
 | `gameplay.gif` | Coherent match sequence: kickoff → hustle dribble → shot → GOAL! → conceding-team kickoff. |
 | `tackling.gif` | F-07: an UNSUCCESSFUL human tackle (early, wrong-direction press: visible committed slide, carrier escapes) then a SUCCESSFUL chase steal against a moving AI carrier (slide → active window connects → carrier down → control stable). Captured by `love . --tacklegif` from the committed `g5-tackling` / whiff timelines. |
 | `f07-native/` | Focused native N4 retest: report, screenshots and native-runtime GIF through the real interactive scene input path (agent-scripted; owner macOS retest outstanding). |
+| `f08-native/` | F-08/F-08B AI fairness, pace & goal-mouth recovery: headless probe before/after (`probe_baseline.txt` / `probe_candidate.txt`), key-moment stills (steal → dash → pass → shot), `f08_attack.gif` and a native-session report through the real interactive scene (agent-scripted; owner macOS acceptance outstanding). |
 
 ## Evidence class
 
@@ -48,3 +49,8 @@ and `docs/REFERENCE_SPEC.md` §17.
   F-01..F-06 fixes (incapacitation, input handoff / phase re-baseline, ordered keeper clamp, canonical
   v8, second-half kickoff ownership, octant-targeted passing/shooting). The approved three-panel HUD,
   pixel font and original placeholder assets are unchanged (no art redesign).
+- **F-08 / F-08B (2026-12-18):** added `f08-native/` (headless probe before/after + agent-scripted
+  native session: steal → acceleration → dribble → pass → shot vs active AI). The G5 match screenshots
+  / gameplay GIF above predate F-08 and are retained as the F-06-era record; the F-08 AI-fairness
+  behavior is documented by the probe metrics and the native session, not by re-shooting the static
+  gallery. No art redesign.

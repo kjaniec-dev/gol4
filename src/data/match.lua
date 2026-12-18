@@ -92,12 +92,34 @@ match.SWITCH_DRIVE_RATIO = 4
 
 -- Minimal AI (G5 placeholder; full tactical AI is G6). PROVISIONAL (ESTIMATED).
 match.AI_DECIDE_TICKS = 10   -- decision refresh cadence (staggered by id)
-match.AI_CHASE_RADIUS = 200  -- px: nearest chaser engages within this
+match.AI_CHASE_RADIUS = 200  -- px: nearest chaser SPRINTS only within this (F-08 enforced)
 match.AI_SHOOT_RANGE = 120   -- px from goal: carrier shoots
 match.AI_PASS_PRESSURE = 26  -- px: nearest opponent closer than this -> pass
 match.AI_SUPPORT_SHIFT = 48  -- px: teammates shift toward the ball advance
 match.AI_TACKLE_RANGE = 14   -- px: reuse the G4 slide reach for AI tackles
 match.AI_DEADZONE = 3        -- px: stop moving within this of a target
+
+-- F-08 AI fairness / match pace (G5 remediation; full tactical AI is G6).
+-- PROVISIONAL (ESTIMATED): the original AI gait selection, reaction timing and
+-- tackle cadence are UNKNOWN (REFERENCE_SPEC §6/§7). These are reference-informed
+-- playability values, NOT parity. They apply ONLY to AI-controlled entities in
+-- match mode; training (G1-G4) and the human G3 movement contract are untouched.
+-- Pending measurement queue #6.
+--   * Contextual gait: support / positioning / keeper WALK; only the active
+--     chaser (within AI_CHASE_RADIUS) and the ball carrier DASH. No AI entity
+--     sprints permanently, and an entity never inherits a higher gait than its
+--     current role wants (a control handoff cannot leak dash/hustle).
+--   * AI_SETTLE_TICKS: after ANY carrier acquires the ball (steal / reception /
+--     pickup), opposing AI may not tackle for this many ticks. Gives the new
+--     owner -- especially the human -- a real window to accelerate / dribble /
+--     pass before pressure arrives (the "immediate re-steal" fix).
+--   * AI_TACKLE_COOLDOWN: minimum ticks between one AI player's tackle attempts
+--     (hit OR miss). Stops continuous perfectly-timed tackles / free spam.
+--   * AI_TACKLE_RECOVER: pose / action-gate recovery after an AI attempt, so a
+--     whiffed tackle is visible and costs commitment (fair anti-spam).
+match.AI_SETTLE_TICKS = 24
+match.AI_TACKLE_COOLDOWN = 30
+match.AI_TACKLE_RECOVER = 10
 
 -- Minimal goalkeeper (G5 placeholder; full keeper mechanics are G7).
 -- PROVISIONAL (ESTIMATED). Only the keeper catches (DOCUMENTED S4).
@@ -105,8 +127,15 @@ match.GK_LINE_OFF = 12       -- px: keeper rests this far in front of the goal l
 match.GK_TRACK_CLAMP = 40    -- px: keeper tracks ball y within mouth +/- this
 match.GK_CATCH_RADIUS = 14   -- px: grounded catch reach
 match.GK_CATCH_MAX_Z = fx.from_int(8) -- px: max ball height for a catch
-match.GK_HOLD_TICKS = 45     -- ticks the keeper holds before releasing
+-- F-08B: GK_HOLD_TICKS is counted in REAL simulation ticks (60 = 1 s), NOT in
+-- AI decide cycles. The baseline incremented ai_hold once per AI_DECIDE_TICKS,
+-- stretching a 0.75 s hold into ~7.5 s of goal-mouth congestion. See ai.gk_decide.
+match.GK_HOLD_TICKS = 45     -- ticks the keeper holds before releasing (0.75 s)
 match.GK_BOX_DEPTH = 60      -- px: keeper never leaves this depth from goal line
+-- F-08B: keeper distribution. The keeper releases to a teammate at least this
+-- far away (px) so it does not hand the ball straight back into a goal-mouth
+-- crowd; falls back to the nearest teammate when none qualifies. PROVISIONAL.
+match.GK_DIST_MIN = 30
 
 -- Minimal combat (G5; full combat is G8). PROVISIONAL (ESTIMATED). Slide steal
 -- (G4) knocks the victim down briefly; shoulder (B) uses a simple power compare.

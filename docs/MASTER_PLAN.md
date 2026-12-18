@@ -198,6 +198,14 @@ Native acceptance**. "Native acceptance" applies where human/hardware comparison
   recovery + stable control / attack-building switching; AI and training unchanged; canonical v9;
   514 headless tests; new `g5-tackling` replay; `docs/evidence/g5/tackling.gif` + `f07-native/`).
   All new tuning PROVISIONAL (ESTIMATED); nothing VERIFIED. Full combat remains G8.
+- **F-08 / F-08B AI fairness, pace & goal-mouth addendum (2026-12-18):** owner blocking feedback
+  remediated within G5 scope (contextual AI gait + gait governor; `AI_CHASE_RADIUS` enforced;
+  acquisition grace + per-player tackle cooldown + committed recovery; AI never tackles an immune
+  keeper; real-tick keeper hold + safe distribution; AI steals place the ball at the feet; handoff
+  gait normalization for responsive sprint). Training G1–G4 byte-identical; canonical v10; 531
+  headless tests (15 F-08/F-08B regressions); 12-seed soak clean; `docs/evidence/g5/f08-native/`
+  (probe before/after + agent-scripted native session). All new tuning PROVISIONAL (ESTIMATED);
+  nothing VERIFIED. Full tactical AI remains G6; PR #6 stays Draft.
 
 ### G6 — Team AI
 - **Scope:** formation templates (2-1-2/1-2-2/2-2-1), positioning, play-zone roaming, pass/shoot

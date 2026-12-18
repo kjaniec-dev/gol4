@@ -38,7 +38,7 @@ function state.serialize(world)
   local movement = require("src.data.movement")
   local md = require("src.data.match")
   local lines = {
-    "gol4-state-v9",
+    "gol4-state-v10",
     string.format("tick=%d", world.tick),
     string.format("paused=%d", world.paused and 1 or 0),
     string.format("rng=%d", world.rng.s),
@@ -124,6 +124,11 @@ function state.serialize(world)
     lines[#lines + 1] = string.format("p%d.ai_rel=%d", p.id, p.ai_rel)
     lines[#lines + 1] = string.format("p%d.ai_hold=%d", p.id, p.ai_hold)
     lines[#lines + 1] = string.format("p%d.ai_action=%d", p.id, p.ai_action)
+    -- F-08: AI tackle cooldown stamp + desired role gait are future-affecting
+    -- (they gate tackle decisions and movement) -> canonical (v10). Inert in
+    -- training (ai_tackle=-1000, ai_gait=0; no AI runs there).
+    lines[#lines + 1] = string.format("p%d.ai_tackle=%d", p.id, p.ai_tackle)
+    lines[#lines + 1] = string.format("p%d.ai_gait=%d", p.id, p.ai_gait)
     lines[#lines + 1] = string.format("p%d.down=%d", p.id, p.down_timer)
     lines[#lines + 1] = string.format("p%d.getup=%d", p.id, p.getup_timer)
     -- F-07: the active slide window drives committed movement + per-tick steal
@@ -152,6 +157,9 @@ function state.serialize(world)
   lines[#lines + 1] = string.format("ball.out_z=%d", b.out_z)
   lines[#lines + 1] = string.format("ball.out_player=%d", b.out_player)
   lines[#lines + 1] = string.format("ball.last_touch=%d", b.last_touch)
+  -- F-08: acquisition grace stamp gates future AI tackle decisions -> canonical
+  -- (v10). Inert -1000 in training (match-only AI tackle grace).
+  lines[#lines + 1] = string.format("ball.settle=%d", b.settle)
   -- G5: swept goal-line crossing record (goal-mouth / crossbar test) is
   -- future-affecting (the match rules consume it) -> canonical.
   lines[#lines + 1] = string.format("ball.line_side=%d", b.line_side)

@@ -2,7 +2,9 @@
 -- OR carrier), the committed forward slide with an active steal window, whiff
 -- feedback + recovery + anti-spam, stable control during tackle attempts, and
 -- the preserved contracts (keeper immunity, airborne eligibility, incapacitation,
--- AI difficulty unchanged, training G4 contract unchanged). All headless and
+-- AI ball-only reach / no-lunge contract, training G4 contract unchanged). F-08
+-- adds AI-side fairness (contextual gait, grace, cooldown) in tests/test_f08.lua;
+-- the AI reach/slide mechanics below are preserved. All headless and
 -- deterministic; duel setups freeze the surrounding AI so mechanics are isolated.
 local T = require("tests.lib")
 local sim = require("src.sim.sim")
@@ -368,7 +370,7 @@ case("tackle: press-then-switch never ghost-fires a tackle from the old player",
   T.ok(carrier.down_timer > 0)
 end)
 
--- --- AI difficulty unchanged ----------------------------------------------------
+-- --- AI reach / slide contract preserved (F-08 fairness lives in test_f08) ------
 local function ai_tackle_setup(ball_dist)
   local w = live_match(1)
   for _, p in ipairs(w.players) do
@@ -541,7 +543,7 @@ case("tackle: g5-tackling replay semantics (window steal vs a moving AI carrier)
     prev_owner = w.ball.owner
   end
   T.eq(slide_tick, 200, "the early press commits a slide")
-  T.eq(steal_tick, 201, "the active window connects on its first re-check")
+  T.eq(steal_tick, 203, "the active window connects on a re-check")
   T.eq(w.ball.owner, 1, "human keeps the stolen ball")
   T.ok(w.players[9].down_timer > 0, "the fleeing carrier was knocked down")
   T.eq(w.controlled, 1, "control stable through the attempt")

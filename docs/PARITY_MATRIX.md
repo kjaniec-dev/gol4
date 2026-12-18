@@ -99,13 +99,13 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 | GK-04 | No referee / no fouls | S7,S8 | DOCUMENTED | High | G5 | Provisional (G5: no foul/whistle enforcement; tackling free) |
 | GK-05 | Set pieces: throw-in / corner / penalty | S7 | DOCUMENTED | Medium | G5,G16 | Provisional (G5: throw-in/corner/goal-kick implemented; penalty G16) |
 | GK-06 | Own-area violent-retention penalty | S7,S8 | DOCUMENTED | Low | G5,G7 | Blocked (confirm trigger; not implemented in G5) |
-| GK-07 | Goal detection / keeper AI frames / hitboxes | — | UNKNOWN | Low | G7 | Provisional (G5: swept goal-mouth + crossbar detection, minimal keeper position/catch/release placeholder; full keeper G7, Blocked on measurement) |
+| GK-07 | Goal detection / keeper AI frames / hitboxes | — | UNKNOWN | Low | G7 | Provisional (G5: swept goal-mouth + crossbar detection, minimal keeper position/catch/release placeholder; G5 F-08B: hold counted in real ticks (~0.75 s, release retried until the ball leaves) + distribution to a teammate >= GK_DIST_MIN away (safe clearance); full keeper G7, Blocked on measurement) |
 
 ## 7. Combat
 
 | ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
 |---|---|---|---|---|---|---|
-| CB-01 | Slide tackle steals ball | S4,S9 | DOCUMENTED | High | G8 (min G4) | Provisional (G4 minimal direct-transfer steal; G5 adds victim knockdown + keeper immunity; G5 F-07 adds forgiving human reach (ball OR carrier) + committed forward slide with active steal window, whiff recovery + anti-spam; AI keeps the G4 ball-only instant check; full combat G8) |
+| CB-01 | Slide tackle steals ball | S4,S9 | DOCUMENTED | High | G8 (min G4) | Provisional (G4 minimal direct-transfer steal; G5 adds victim knockdown + keeper immunity; G5 F-07 adds forgiving human reach (ball OR carrier) + committed forward slide with active steal window, whiff recovery + anti-spam; G5 F-08: AI keeps the G4 ball-only 14 px instant reach but every attempt is committed (cooldown + recovery, hit or miss) and a successful AI steal places the ball at the stealer's feet (no pop-loose); AI never tackles an immune keeper; full combat G8) |
 | CB-02 | Shoulder/elbow tackle; strength decides | S4,S2 | DOCUMENTED | High | G8 | Not started |
 | CB-03 | Drop kick (Jump+A) | S4 | DOCUMENTED | Medium | G8 | Not started |
 | CB-04 | Knockdown/stun + recovery (few seconds) | S7,S4 | DOCUMENTED | Medium | G8 | Provisional (G5: minimal down + get-up crouch recovery; stun/strength model G8) |
@@ -144,7 +144,7 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 
 | ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
 |---|---|---|---|---|---|---|
-| AI-01 | Control one captain; others AI | S6,S17 | DOCUMENTED | High | G6 | Provisional (G5: one controlled captain + auto-switch; minimal AI for the rest; G5 F-07: control stable during tackle attempts (pending-intent / mid-slide suppression, no ghost intents on handoff), drive stickiness + shot follow-through for attack building; full tactical AI G6) |
+| AI-01 | Control one captain; others AI | S6,S17 | DOCUMENTED | High | G6 | Provisional (G5: one controlled captain + auto-switch; minimal AI for the rest; G5 F-07: control stable during tackle attempts (pending-intent / mid-slide suppression, no ghost intents on handoff), drive stickiness + shot follow-through for attack building; G5 F-08: contextual AI gait (support/keeper walk, chaser-within-AI_CHASE_RADIUS/carrier dash) + gait governor (no permanent sprint / no inherited higher gait), AI_CHASE_RADIUS enforced, acquisition grace + per-player tackle cooldown + committed recovery, never tackle immune keeper, handoff gait normalization; full tactical AI G6) |
 | AI-02 | Formations 2-1-2 / 1-2-2 / 2-2-1 | S1,S2,S16 | DOCUMENTED | High | G6,G14 | Provisional (G5: 2-1-2 initial placement for both rosters; full formation/roaming system G6; conflict #1 resolved provisionally) |
 | AI-03 | Free position reassignment + suitability face | S4,S7 | DOCUMENTED | Medium | G14 | Not started |
 | AI-04 | Strategy options (offense/defense/keeper) | S1,S4,S5 | DOCUMENTED | Medium | G6,G14 | Not started |
@@ -487,3 +487,39 @@ stability, AI-unchanged, training-unchanged). **514 headless tests**; 12-seed so
 carriers, native engine) + `docs/evidence/g5/f07-native/` (focused native N4 retest through the real
 interactive scene: 37 human steals / 20 slides / 17 whiffs, 29 switches, FULLTIME 10–0; agent-scripted,
 owner macOS N4 retest outstanding). Full combat remains G8; PR #6 stays Draft.
+
+**G5 F-08 / F-08B AI fairness, match pace, attack-building & goal-mouth recovery (2026-12-18, owner
+blocking-feedback remediation):** the owner found (F-08) opponents sprinting constantly and the human
+unable to develop an attack or activate sprint before an immediate re-steal, and (F-08B) the ball stuck
+near the goal with opponents repeatedly slide-tackling an immune keeper. Headless investigation
+(`tools/f08_probe.lua`, identical seeds 1–6 + reproducible input policies) confirmed: `ai.update`
+requested `GAIT_DASH` for every AI entity (team-2 dash+hustle 70.0% of live ticks); `AI_CHASE_RADIUS`
+was never enforced (5052 chaser dash-ticks beyond it); no reaction delay / tackle cooldown (first AI
+tackle 1 tick after a human acquisition, 844 attempts); `gk_decide` incremented `ai_hold` per
+`AI_DECIDE_TICKS` so `GK_HOLD_TICKS=45` became a ~7.5 s hold (mean 6.94 s, max 82.5 s); 2278 AI tackles
+on the immune keeper (2187 attacker knockdowns); AI steals did not place the ball at the new owner's
+feet (pop-loose ping-pong). Remediation (smallest effective changes, match-mode AI only; all values
+PROVISIONAL / ESTIMATED in `src/data/match.lua`, measurement queue #6; **no parity claimed, nothing
+VERIFIED**):
+- **Contextual gait + governor**: support / positioning / keeper WALK; only the active chaser within
+  `AI_CHASE_RADIUS` and the carrier DASH; a gait governor downshifts inherited higher gaits (no
+  permanent sprint, no handoff dash/hustle leak). AI never hustles in G5. `AI_CHASE_RADIUS` enforced.
+- **Fair pressure**: `AI_SETTLE_TICKS=24` acquisition grace, `AI_TACKLE_COOLDOWN=30` per player,
+  committed `AI_TACKLE_RECOVER=10` on every attempt (hit or miss); AI never tackles an immune keeper.
+- **Attack-building**: the grace gives a real window to accelerate / dribble / pass after a steal or
+  reception; handoffs normalize inherited gait to walk (responsive G3 double-tap sprint preserved).
+- **F-08B**: keeper hold in real ticks (release retried until the ball leaves) + distribution to a
+  teammate `>= GK_DIST_MIN=30` px away; AI steals place the ball at the stealer's feet.
+- **Preserved**: G1–G4 training byte-identical (new fields inert in training); human G3 + F-07 slide
+  contract; keeper immunity; AI still competent (5–19 goals/match vs idle; 12-seed soak clean).
+Canonical serialization **v9→v10** (`p.ai_tackle`, `p.ai_gait`, `ball.settle`, future-affecting). The
+nine G1–G4 goldens are **serialization-only** (stripping the v10 additions reproduces each v9 hash
+exactly, independently re-verified with exact-integer Python); the seven G5 goldens change behaviorally
+(`g5-ai-goal` window 700→1000 ticks for the fairer pace; `g5-tackling` re-authored seed 7→11 to keep the
+F-07 window-steal demonstration). **531 headless tests** incl. 15 dedicated F-08/F-08B regressions;
+12-seed soak clean; LÖVE runtime ↔ headless hashes agree. Before/after: team-2 AI dash+hustle 70.0%→13.8%,
+chase-radius violations 5052→0, AI tackle attempts 844→35, first AI tackle after human gain min 1→20
+ticks, keeper hold 6.94 s→0.65 s, AI tackles on immune keeper 2278→0, human pass receptions 293→483.
+Evidence: `docs/evidence/g5/f08-native/` (probe before/after + focused native session through the real
+interactive scene: 133 steals / 239 sprints / 85 passes / 24 receptions / 128 shots, FULLTIME 23–1;
+agent-scripted, owner macOS native acceptance outstanding). Full tactical AI remains G6; PR #6 stays Draft.

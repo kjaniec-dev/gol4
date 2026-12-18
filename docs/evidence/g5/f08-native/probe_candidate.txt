@@ -1,0 +1,115 @@
+=== F-08 probe (seeds: 1,2,3,4,5,6) ===
+
+-- Part 1: AI gait census (idle human, 3600 live ticks/seed) --
+team1 AI: idle=7.7% walk=89.9% dash=2.4% hustle=0.0% | mean_speed=0.775 px/tick | dash+2.4%
+team2 AI: idle=6.8% walk=79.4% dash=13.8% hustle=0.0% | mean_speed=0.878 px/tick | dash+13.8%
+AI chaser dash ticks from BEYOND AI_CHASE_RADIUS (200px): 0
+
+-- Part 2: active-human playability (autopilot, up to full match) --
+seed=1 goals=30-0 human_steals=137 ai_steals=46 direct_resteal<30t=40 pass_ok=80 switches=118
+seed=2 goals=29-0 human_steals=127 ai_steals=46 direct_resteal<30t=38 pass_ok=72 switches=102
+seed=3 goals=29-0 human_steals=122 ai_steals=50 direct_resteal<30t=42 pass_ok=62 switches=103
+seed=4 goals=22-0 human_steals=120 ai_steals=49 direct_resteal<30t=36 pass_ok=85 switches=133
+seed=5 goals=27-0 human_steals=131 ai_steals=39 direct_resteal<30t=33 pass_ok=81 switches=128
+seed=6 goals=15-0 human_steals=129 ai_steals=66 direct_resteal<30t=52 pass_ok=103 switches=144
+TOTAL A-edges AI=838 human=2376 | B-edges AI=0 human=406 | AI tackle attempts=36
+TOTAL steals human=766 ai=296 | fast re-steals(<=30t)=718 (human 241) | pass receptions=483 seq2=0
+human possession spells: n=1474 mean=16.4 ticks median~14 | >=60t attack spells=64
+AI possession spells: n=1517 mean=24.0 ticks
+sprint activation latency after handoff: n=563 mean=20.2 ticks
+goals human=152 ai=0 | control switches=728
+human spell END cause: direct steal=296 | own kick/loose=1178 (attack) | DIRECT re-steals<=30t=241
+ticks from human acquisition to FIRST AI tackle attempt: n=36 mean=58.3 min=20 (grace=24)
+
+-- Part 3: F-08B goal-mouth (idle human) --
+seed=1 keeper episodes=25 max_hold=99 ticks (1.65s)
+seed=2 keeper episodes=27 max_hold=99 ticks (1.65s)
+seed=3 keeper episodes=29 max_hold=99 ticks (1.65s)
+seed=4 keeper episodes=31 max_hold=99 ticks (1.65s)
+seed=5 keeper episodes=30 max_hold=99 ticks (1.65s)
+seed=6 keeper episodes=6 max_hold=63 ticks (1.05s)
+keeper hold: n=148 mean=39.0 ticks (0.65s) max=99 ticks (1.65s) [intended 45 ticks = 0.75s]
+AI tackle attempts on immune keeper=0 | attacker knockdowns near keeper=0
+
+-- per-tick diagnostic trace (longest keeper episode, seed-agnostic) --
+  t=864 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=865 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=866 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=867 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=868 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=869 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=870 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=871 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=872 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=873 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=874 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=875 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=876 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=877 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=878 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=879 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=880 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=881 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=882 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=883 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=884 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=885 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=886 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=887 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=888 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=889 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=890 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=891 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=892 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=893 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=894 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=895 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=896 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=897 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=898 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=899 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=900 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=901 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=902 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=903 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=904 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=905 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=906 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=907 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=908 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=909 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=910 ball=(50,112,z0) owner=6 state=2 gk_hold=910
+  t=911 ball=(49,112,z0) owner=6 state=2 gk_hold=910
+  t=912 ball=(47,112,z0) owner=6 state=2 gk_hold=910
+  t=913 ball=(46,112,z0) owner=6 state=2 gk_hold=910
+  t=914 ball=(44,112,z0) owner=6 state=2 gk_hold=910
+  t=915 ball=(43,112,z0) owner=6 state=2 gk_hold=910
+  t=916 ball=(42,112,z0) owner=6 state=2 gk_hold=910
+  t=917 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=918 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=919 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=920 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=921 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=922 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=923 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=924 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=925 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=926 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=927 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=928 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=929 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=930 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=931 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=932 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=933 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=934 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=935 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=936 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=937 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=938 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=939 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=940 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=941 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=942 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=943 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  ... (19 more ticks)

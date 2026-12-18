@@ -385,7 +385,9 @@ difficult in actual play) was remediated with PROVISIONAL (ESTIMATED) human-side
 reach to the ball OR carrier, a committed forward slide with a short active steal window, visible
 whiff feedback + fair recovery, and stable control during attempts. These are reference-informed
 playability values within the DOCUMENTED slide-tackle character (S4/S9), NOT measured parity; the
-original reach/frames remain UNKNOWN (G8). The AI keeps the minimal G4/G5 instant ball-only steal.
+original reach/frames remain UNKNOWN (G8). The AI keeps the minimal G4/G5 instant ball-only steal
+(F-08 later adds AI-side fairness: committed attempts with cooldown/recovery, acquisition grace, and
+ball-at-feet placement; see the G5 F-08/F-08B note below).
 See `docs/PARITY_MATRIX.md` (G5 F-07 note) + `docs/evidence/g5/f07-native/`.
 
 ---
@@ -779,3 +781,25 @@ replay + 26 `tests/test_tackle.lua` regressions (**514 headless tests**); 12-see
 ↔ headless hashes agree. Evidence: `docs/evidence/g5/tackling.gif` + `docs/evidence/g5/f07-native/`
 (focused native N4 retest, agent-scripted; owner macOS N4 retest outstanding). **No parity claimed;
 nothing VERIFIED.** Full combat remains G8; PR #6 stays Draft.
+
+**G5 F-08 / F-08B AI fairness, match pace & goal-mouth recovery (2026-12-18):** owner blocking native
+feedback — (F-08) opponents sprinting constantly, the human unable to build an attack or sprint before
+an immediate re-steal; (F-08B) the ball stuck near the goal, opponents repeatedly slide-tackling an
+immune keeper, immediate AI re-steal on human recovery. Headless reproduction (`tools/f08_probe.lua`)
+confirmed the AI requested `GAIT_DASH` for every entity, `AI_CHASE_RADIUS` was unenforced, there was no
+reaction delay / tackle cooldown, `GK_HOLD_TICKS` was counted in decide cycles (~7.5 s hold), AI tackled
+the immune keeper repeatedly, and AI steals did not place the ball at the feet. Remediation is
+match-mode AI only, all values PROVISIONAL (ESTIMATED) in `src/data/match.lua` (queue #6): contextual
+gait (support/keeper walk, chaser-within-radius/carrier dash) + a gait governor; `AI_CHASE_RADIUS`
+enforced; acquisition grace (24 t) + per-player tackle cooldown (30 t) + committed recovery (10 t); AI
+never tackles an immune keeper; real-tick keeper hold + distribution `>= GK_DIST_MIN` (30 px); AI steals
+place the ball at the feet; handoff gait normalization. These are reference-informed playability values
+within the DOCUMENTED character (S4/S6/S9/S17), NOT measured parity; the original AI gait selection /
+reaction timing / keeper hold remain UNKNOWN (G6/G7). Keeper immunity, human G3 + F-07 slide contract,
+and training G1–G4 preserved (byte-identical). Canonical **v9→v10** (`p.ai_tackle`, `p.ai_gait`,
+`ball.settle`); nine G1–G4 goldens serialization-only, seven G5 goldens behavioral (`g5-tackling`
+re-authored). **531 headless tests** (15 F-08/F-08B regressions); 12-seed soak clean; runtime ↔ headless
+hashes agree. Before/after: team-2 AI dash+hustle 70.0%→13.8%, AI tackle attempts 844→35, keeper hold
+6.94 s→0.65 s, AI tackles on immune keeper 2278→0. Evidence: `docs/evidence/g5/f08-native/` (probe
+before/after + agent-scripted native session; owner macOS native acceptance outstanding). **No parity
+claimed; nothing VERIFIED.** Full tactical AI remains G6; PR #6 stays Draft.

@@ -1,0 +1,8 @@
+GOL4 G5 F-08/F-08B native acceptance (agent-scripted, native LOVE 11.5 Linux runtime)
+Input path: scripted held keys -> love.keyboard.isDown stub -> mapping -> scene latch -> sim -> render -> HUD
+seed=20261214 final_tick=18180 half=2 score=23-1 result=WIN
+human_steals=133 sprints=239 passes=85 receptions=24 shots=128
+control_switches=132 human_goals=23 ai_goals=1 max_down=60
+phase=FULLTIME pk_hook=false first_steal_tick=94
+LIMITATION: agent-scripted input on native Linux runtime; no physical controller / human.
+Owner macOS native acceptance remains the gate.

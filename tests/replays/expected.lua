@@ -198,21 +198,64 @@
 -- against a MOVING AI carrier, full AI, seed 7; slide at 200, steal at 201):
 --   g5-tackling:            b73912b1
 -- All hashes independently re-verified with exact-integer Python (FNV-1a-add).
+--
+-- G5 F-08 / F-08B AI fairness, match pace & goal-mouth recovery (2026-12-18):
+-- hashes regenerated for TWO reasons.
+-- (1) Canonical serialization grew v9 -> v10: the AI tackle-cooldown stamp
+--     (p.ai_tackle), the desired AI role gait (p.ai_gait) and the ball acquisition
+--     grace stamp (ball.settle) are future-affecting (they gate AI tackle decisions
+--     and movement) and are now hashed. All three are INERT in training
+--     (ai_tackle=-1000, ai_gait=0, settle=-1000; no AI / match runs there).
+-- (2) Legitimate G5 behavior changes (F-08 / F-08B): contextual AI gait (support /
+--     keeper WALK; only the active chaser within AI_CHASE_RADIUS and the carrier
+--     DASH) + a gait governor (no permanent sprint / no inherited higher gait across
+--     a handoff); AI_CHASE_RADIUS now ENFORCED; fair defensive pressure (acquisition
+--     grace AI_SETTLE_TICKS + per-player tackle cooldown AI_TACKLE_COOLDOWN +
+--     committed recovery, never tackle an immune keeper); AI steals land the ball at
+--     the new owner's feet; real-tick keeper hold (GK_HOLD_TICKS) + safe distribution;
+--     control handoffs normalize inherited gait to walk.
+-- The nine G1-G4 replays are SERIALIZATION-ONLY changes: stripping the v10 additions
+-- (p*.ai_tackle / p*.ai_gait / ball.settle + header) from each final state reproduces
+-- its F-07 v9 hash EXACTLY (verified for all nine; training runs no AI/match/combat,
+-- so trajectories are byte-identical). The g2-scroll camera trace is UNCHANGED.
+--   g1-smoke:               640489d8 (v9) -> da7eee3d (v10 serialization only)
+--   g1-four-player:         970b75b0 (v9) -> 51eac907 (v10 serialization only)
+--   g2-scroll:              4ca21554 (v9) -> 7cabb8a1 (v10 serialization only)
+--   g3-movement:            7b5c59cb (v9) -> ffeac9dc (v10 serialization only)
+--   g3-jump:                84a50233 (v9) -> f5c40edd (v10 serialization only)
+--   g4-ball-physics:        550efcb8 (v9) -> fa864906 (v10 serialization only)
+--   g4-dribbling:           cd9b839b (v9) -> b0209d41 (v10 serialization only)
+--   g4-possession-transfer: dc6be618 (v9) -> 83bef265 (v10 serialization only)
+--   g4-smoke:               7aa010c0 (v9) -> ae01b789 (v10 serialization only)
+-- G5 replays change from BOTH v10 serialization and the F-08 behavior fixes:
+--   g5-kickoff:    232f3f78 -> 3a16cc4a (kickoff -> play; AI contextual gait)
+--   g5-human-goal: e7363147 -> 089feb69 (octant-targeted HUMAN shot still scores 1-0)
+--   g5-ai-goal:    fb5ed2ff -> 6a0df312 (idle human -> AI goal; window 700->1000 ticks:
+--                  fairer AI pace builds up slightly slower, seed 4 first goal ~941;
+--                  keeper distributes to a safe teammate instead of the most advanced)
+--   g5-setpieces:  21d6e9c0 -> d719230b (pass out -> throw-in consumed once)
+--   g5-fullmatch:  25d2a480 -> ad7da9ca (idle-human match to FULL TIME, result 2)
+--   g5-smoke:      e7363147 -> 089feb69 (runtime smoke mirrors g5-human-goal)
+-- g5-tackling re-authored (seed 7 -> 11): the F-08 AI changes moved the carrier
+-- trajectory, so the F-07 window-steal timeline was re-generated deterministically
+-- (slide at 200, window steal at 203, carrier 9 down, control stable on player 1).
+--   g5-tackling:   b73912b1 -> 94082d57
+-- All hashes independently re-verified with exact-integer Python (FNV-1a-add).
 return {
-  ["g1-smoke"] = "640489d8",
-  ["g1-four-player"] = "970b75b0",
-  ["g2-scroll"] = "4ca21554",
-  ["g3-movement"] = "7b5c59cb",
-  ["g3-jump"] = "84a50233",
-  ["g4-ball-physics"] = "550efcb8",
-  ["g4-dribbling"] = "cd9b839b",
-  ["g4-possession-transfer"] = "dc6be618",
-  ["g4-smoke"] = "7aa010c0",
-  ["g5-kickoff"] = "232f3f78",
-  ["g5-human-goal"] = "e7363147",
-  ["g5-ai-goal"] = "fb5ed2ff",
-  ["g5-setpieces"] = "21d6e9c0",
-  ["g5-fullmatch"] = "25d2a480",
-  ["g5-smoke"] = "e7363147",
-  ["g5-tackling"] = "b73912b1",
+  ["g1-smoke"] = "da7eee3d",
+  ["g1-four-player"] = "51eac907",
+  ["g2-scroll"] = "7cabb8a1",
+  ["g3-movement"] = "ffeac9dc",
+  ["g3-jump"] = "f5c40edd",
+  ["g4-ball-physics"] = "fa864906",
+  ["g4-dribbling"] = "b0209d41",
+  ["g4-possession-transfer"] = "83bef265",
+  ["g4-smoke"] = "ae01b789",
+  ["g5-kickoff"] = "3a16cc4a",
+  ["g5-human-goal"] = "089feb69",
+  ["g5-ai-goal"] = "6a0df312",
+  ["g5-setpieces"] = "d719230b",
+  ["g5-fullmatch"] = "ad7da9ca",
+  ["g5-smoke"] = "089feb69",
+  ["g5-tackling"] = "94082d57",
 }

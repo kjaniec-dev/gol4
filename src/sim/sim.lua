@@ -77,6 +77,9 @@ local function base_fields(id, x, y, rank)
     home_x = x, home_y = y, attack_dir = 0,
     ai_mask = 0, ai_tx = x, ai_ty = y, ai_decide = -1000,
     ai_rel = 0, ai_hold = 0, ai_action = 0,
+    -- F-08 canonical AI fairness fields (inert in training: no AI runs there).
+    ai_tackle = -1000, -- tick of this AI player's last tackle attempt (cooldown)
+    ai_gait = movement.GAIT_IDLE, -- desired gait tier for the current AI role
     down_timer = 0, getup_timer = 0,
     slide_timer = 0, -- F-07 active human slide window (match only; inert in training)
   }
@@ -350,10 +353,17 @@ local function do_pass(world, p, fdx, fdy, tick)
   if b.owner == p.id then
     local dx, dy = fdx, fdy
     if world.match then
-      -- G5: pass toward the most advanced teammate (arcade teammate passing).
-      local gx = fx.from_int(matchmod.opp_goal_x(world, p.team))
-      local mate = matchmod.nearest_field(world, p.team, gx, fx.from_int(pitch.CENTER_Y), p.id)
-      if mate then dx, dy = aim_dir(p, mate.x, mate.y) end
+      if p.is_gk then
+        -- F-08B: the keeper distributes to its chosen safe teammate (gk_decide
+        -- set ai_tx/ai_ty to that mate), not blindly to the most advanced player
+        -- -- a safe clearance out of the goal mouth rather than into a crowd.
+        dx, dy = aim_dir(p, p.ai_tx, p.ai_ty)
+      else
+        -- G5: pass toward the most advanced teammate (arcade teammate passing).
+        local gx = fx.from_int(matchmod.opp_goal_x(world, p.team))
+        local mate = matchmod.nearest_field(world, p.team, gx, fx.from_int(pitch.CENTER_Y), p.id)
+        if mate then dx, dy = aim_dir(p, mate.x, mate.y) end
+      end
     end
     ballmod.kick(b, p.id, dx, dy, balldata.PASS_SPEED, balldata.PASS_VZ, tick)
     p.action, p.action_timer = balldata.ACTION.KICK, balldata.KICK_RECOVER
@@ -377,20 +387,38 @@ local function do_pass(world, p, fdx, fdy, tick)
             p.vx, p.vy = fdx * md.SLIDE_SPEED, fdy * md.SLIDE_SPEED
           end
         end
+      elseif world.match then
+        -- F-08 AI tackle attempt (match only). Keeps the G4 ball-only 14 px reach
+        -- and instant check (no carrier-distance assist, no committed lunge), but
+        -- every attempt is now COMMITTED: it stamps the cooldown and costs a
+        -- visible recovery whether it connects or whiffs (fair anti-spam). A
+        -- successful steal lands the ball at the stealer's feet (F-08B: no
+        -- control-radius pop-loose / possession ping-pong). The decide() gate
+        -- (settle grace / cooldown / never tackle an immune keeper) is what keeps
+        -- pressure fair; this is the resolution contract. Training is untouched.
+        p.ai_tackle = tick
+        if carrier.is_gk then
+          -- keeper immune to direct attacks (DOCUMENTED S4): attacker down.
+          knockdown(world, p)
+          p.action, p.action_timer = balldata.ACTION.SLIDE, balldata.SLIDE_TICKS
+        elseif carrier.z == 0 and carrier.vz == 0
+            and b.z <= balldata.PICKUP_MAX_Z
+            and ballmod.dist2(b.x, b.y, p.x, p.y) <= balldata.radius2(balldata.TACKLE_RANGE) then
+          ballmod.give(b, p.id)
+          ballmod.place_at_feet(b, p)
+          b.z, b.vz = 0, 0
+          p.action, p.action_timer = balldata.ACTION.SLIDE, md.AI_TACKLE_RECOVER
+          knockdown(world, carrier)
+        else
+          p.action, p.action_timer = balldata.ACTION.SLIDE, md.AI_TACKLE_RECOVER
+        end
       elseif carrier.z == 0 and carrier.vz == 0
           and b.z <= balldata.PICKUP_MAX_Z
           and ballmod.dist2(b.x, b.y, p.x, p.y) <= balldata.radius2(balldata.TACKLE_RANGE) then
-        -- G4/G5 minimal steal (training + AI, UNCHANGED): ball-only reach,
-        -- instant check. G5: a keeper is immune to direct attacks (DOCUMENTED
-        -- S4) -> attacker down.
-        if world.match and carrier.is_gk then
-          knockdown(world, p)
-          p.action, p.action_timer = balldata.ACTION.SLIDE, balldata.SLIDE_TICKS
-          return
-        end
+        -- G4 training minimal steal (UNCHANGED): ball-only reach, instant check,
+        -- no knockdown / no placement / no cooldown. Byte-identical G4 contract.
         ballmod.give(b, p.id)
         p.action, p.action_timer = balldata.ACTION.SLIDE, balldata.SLIDE_TICKS
-        if world.match then knockdown(world, carrier) end
       end
     end
   elseif can_kick_free(b, p, tick) then
@@ -605,6 +633,9 @@ function sim.step(world, masks)
       p.vx, p.vy = 0, 0
     end
   end
+  -- F-08: remember the owner BEFORE actions resolve so a steal / reception /
+  -- pickup this tick is detected as a possession change (acquisition grace).
+  local owner_before = b.owner
   if live then
     resolve_actions(world, prev, eff, world.tick)
   end
@@ -616,6 +647,10 @@ function sim.step(world, masks)
       ballmod.step_free(b, world.tick)
     end
     ballmod.resolve_pickup(b, world.players, world.tick)
+    -- Match-only; training never reads b.settle.
+    if world.match and b.owner ~= 0 and b.owner ~= owner_before then
+      b.settle = world.tick
+    end
   else
     -- Non-live presentation (review F-02): the ball holds at its placement /
     -- celebration spot; no physics, no pickup, no boundary events. FULLTIME is
