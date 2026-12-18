@@ -93,14 +93,207 @@
 --                           jump-with-ball, float, shot + boundary out event,
 --                           re-acquire)
 -- All hashes independently re-verified with exact-integer Python (FNV-1a-add).
+--
+-- G5 (2026-12-14): hashes regenerated because the canonical serialization grew to
+-- v7: controller slots / controlled entity, the match state-machine block
+-- (match=0 in training), per-player team/role/keeper/power/formation-anchor/AI/
+-- combat fields, and the ball swept goal-line crossing record are now hashed.
+-- This is a serialization change, NOT a behavior change to any G1-G4 replay:
+-- stripping the v7 additions from each replay's final state reproduces its G4 v6
+-- hash EXACTLY (verified for all nine scenarios; player + ball + camera state
+-- byte-identical). Training mode (sim.new{players=N}) runs no AI / match / combat,
+-- so the G1-G4 trajectories are untouched. The g2-scroll camera trace is UNCHANGED.
+--   g1-smoke:               5e9c26ab (G4) -> 7196176e (v7 serialization only)
+--   g1-four-player:         1ac6df94 (G4) -> 8dee6179 (v7 serialization only)
+--   g2-scroll:              ab13b8e5 (G4) -> a542fcec (v7 serialization only)
+--   g3-movement:            4acd9fe8 (G4) -> 433472cf (v7 serialization only)
+--   g3-jump:                8e8a4095 (G4) -> 90ade28d (v7 serialization only)
+--   g4-ball-physics:        c01f52d5 (G4) -> a7bfcefc (v7 serialization only)
+--   g4-dribbling:           b107736f (G4) -> 31eba5f9 (v7 serialization only)
+--   g4-possession-transfer: 28b07ba2 (G4) -> 5205974a (v7 serialization only)
+--   g4-smoke:               55a1f446 (G4) -> ae40da78 (v7 serialization only)
+-- New G5 golden replays (match lifecycle / scoring / set pieces / AI):
+--   g5-kickoff:    70421c44 (kickoff setup -> live play, both rosters)
+--   g5-human-goal: 2b666bb9 (hustle dribble + close shot -> HUMAN goal, 1-0)
+--   g5-ai-goal:    de6c97d0 (idle human -> AI goal, 0-1)
+--   g5-setpieces:  65b1ab34 (pass out -> throw-in consumed once -> play)
+--   g5-fullmatch:  9fdb50d9 (idle-human match to FULL TIME, terminates, result 2)
+--   g5-smoke:      2b666bb9 (runtime smoke mirrors g5-human-goal)
+-- All hashes independently re-verified with exact-integer Python (FNV-1a-add).
+--
+-- G5 review remediation (2026-12-14): hashes regenerated for TWO reasons.
+-- (1) Canonical serialization grew v7 -> v8 (review F-04/F-05): the physical
+--     controller input history (ctrl1..N, future-affecting START edges, stored as
+--     a copy never the caller array), formation identity (m.form1/m.form2 stable
+--     codes, drives home_pos at every kickoff) and the original first-half kickoff
+--     team (m.firstkick, fixes second-half ownership) are now hashed. AI target
+--     midpoints use explicit integer halving (fx.div) so no fractional Q8.8 value
+--     is silently truncated by serialization.
+-- (2) Legitimate G5 behavior changes (reviews F-01/F-02/F-03/F-06): incapacitated
+--     players can no longer act / pick up / be switched to and drop the ball on
+--     knockdown; held movement re-baselines across kickoff/restart/half-time and
+--     control handoffs read physical controller history (no artificial actions);
+--     non-live phases freeze the ball (FULLTIME fully frozen); the right-side
+--     keeper clamp bounds are ordered (mirrored interception works); targeted
+--     passes/shots snap to the nearest kick octant instead of per-axis signs.
+-- The nine G1-G4 replays are SERIALIZATION-ONLY changes: stripping the v8
+-- additions (ctrl*, m.form1/m.form2/m.firstkick) from each final state reproduces
+-- its G5 v7 hash EXACTLY (verified for all nine; training runs no AI/match/combat,
+-- so trajectories are untouched). The g2-scroll camera trace is UNCHANGED.
+--   g1-smoke:               7196176e (G5) -> b027dbfe (v8 serialization only)
+--   g1-four-player:         8dee6179 (G5) -> 1c2644e9 (v8 serialization only)
+--   g2-scroll:              a542fcec (G5) -> afb0debc (v8 serialization only)
+--   g3-movement:            433472cf (G5) -> 95cd2e7f (v8 serialization only)
+--   g3-jump:                90ade28d (G5) -> 0d15c731 (v8 serialization only)
+--   g4-ball-physics:        a7bfcefc (G5) -> 58c49628 (v8 serialization only)
+--   g4-dribbling:           31eba5f9 (G5) -> c27088c5 (v8 serialization only)
+--   g4-possession-transfer: 5205974a (G5) -> f3da879a (v8 serialization only)
+--   g4-smoke:               ae40da78 (G5) -> a564fbe8 (v8 serialization only)
+-- G5 replays change from BOTH v8 serialization and the behavior fixes above:
+--   g5-kickoff:    70421c44 -> 2cb22070 (kickoff -> play; held-input re-baseline)
+--   g5-human-goal: 2b666bb9 -> cdb212dd (octant-targeted shot still scores 1-0;
+--                  the decisive SHOOT is taken by the human-controlled captain)
+--   g5-ai-goal:    de6c97d0 -> 50ac5175 (idle human -> AI goal, 0-1)
+--   g5-setpieces:  65b1ab34 -> 21c99a0d (pass out -> throw-in consumed once)
+--   g5-fullmatch:  9fdb50d9 -> fbb9526c (idle-human match to FULL TIME, result 2;
+--                  bound 17000 -> 20000 ticks: accurate AI targeting scores more
+--                  vs idle, so seed 3 hits the stoppage cap in both halves =
+--                  18180 ticks; FULLTIME is frozen so extra ticks are stable)
+--   g5-smoke:      2b666bb9 -> cdb212dd (runtime smoke mirrors g5-human-goal)
+-- All hashes independently re-verified with exact-integer Python (FNV-1a-add).
+--
+-- G5 F-07 tackling playability (2026-12-15): hashes regenerated because the
+-- canonical serialization grew v8 -> v9: the active human slide window
+-- (p.slide, future-affecting committed movement + per-tick steal checks; always
+-- 0 in training) is now hashed. For FOURTEEN of the fifteen committed replays
+-- this is a SERIALIZATION-ONLY change: stripping the v9 additions (p*.slide +
+-- header) from each final state reproduces its G5-remediation v8 hash EXACTLY
+-- (verified for all nine G1-G4 replays AND g5-kickoff / g5-human-goal /
+-- g5-ai-goal / g5-fullmatch / g5-smoke -- the new F-07 mechanics never fire in
+-- them). Training mode (G1-G4) is byte-identical: the F-07 slide path is
+-- match-mode, human-controlled only; AI tackles keep the G4/G5 ball-only
+-- instant check (AI difficulty unchanged).
+--   g1-smoke:               b027dbfe (v8) -> 640489d8 (v9 serialization only)
+--   g1-four-player:         1c2644e9 (v8) -> 970b75b0 (v9 serialization only)
+--   g2-scroll:              afb0debc (v8) -> 4ca21554 (v9 serialization only)
+--   g3-movement:            95cd2e7f (v8) -> 7b5c59cb (v9 serialization only)
+--   g3-jump:                0d15c731 (v8) -> 84a50233 (v9 serialization only)
+--   g4-ball-physics:        58c49628 (v8) -> 550efcb8 (v9 serialization only)
+--   g4-dribbling:           c27088c5 (v8) -> cd9b839b (v9 serialization only)
+--   g4-possession-transfer: f3da879a (v8) -> dc6be618 (v9 serialization only)
+--   g4-smoke:               a564fbe8 (v8) -> 7aa010c0 (v9 serialization only)
+--   g5-kickoff:             2cb22070 (v8) -> 232f3f78 (v9 serialization only)
+--   g5-human-goal:          cdb212dd (v8) -> e7363147 (v9 serialization only)
+--   g5-ai-goal:             50ac5175 (v8) -> fb5ed2ff (v9 serialization only)
+--   g5-fullmatch:           fbb9526c (v8) -> 25d2a480 (v9 serialization only)
+--   g5-smoke:               cdb212dd (v8) -> e7363147 (v9 serialization only)
+-- g5-setpieces ALSO changes behaviorally (strip = 175d8766 != v8 21c99a0d):
+-- the human holds DOWN for 140 ticks after the pass-out; the F-07 drive
+-- stickiness (control only yields to a teammate under HALF the distance while
+-- a direction is held) keeps control on the driving player where the old
+-- nearest/far-yield model yanked it. The throw-in semantics are unchanged
+-- (asserted in tests/test_match_play.lua).
+--   g5-setpieces:           21c99a0d (v8) -> 21d6e9c0 (v9 + drive stickiness)
+-- New G5 F-07 golden replay (human chase steal via the active slide window
+-- against a MOVING AI carrier, full AI, seed 7; slide at 200, steal at 201):
+--   g5-tackling:            b73912b1
+-- All hashes independently re-verified with exact-integer Python (FNV-1a-add).
+--
+-- G5 F-08 / F-08B AI fairness, match pace & goal-mouth recovery (2026-12-18):
+-- hashes regenerated for TWO reasons.
+-- (1) Canonical serialization grew v9 -> v10: the AI tackle-cooldown stamp
+--     (p.ai_tackle), the desired AI role gait (p.ai_gait) and the ball acquisition
+--     grace stamp (ball.settle) are future-affecting (they gate AI tackle decisions
+--     and movement) and are now hashed. All three are INERT in training
+--     (ai_tackle=-1000, ai_gait=0, settle=-1000; no AI / match runs there).
+-- (2) Legitimate G5 behavior changes (F-08 / F-08B): contextual AI gait (support /
+--     keeper WALK; only the active chaser within AI_CHASE_RADIUS and the carrier
+--     DASH) + a gait governor (no permanent sprint / no inherited higher gait across
+--     a handoff); AI_CHASE_RADIUS now ENFORCED; fair defensive pressure (acquisition
+--     grace AI_SETTLE_TICKS + per-player tackle cooldown AI_TACKLE_COOLDOWN +
+--     committed recovery, never tackle an immune keeper); AI steals land the ball at
+--     the new owner's feet; real-tick keeper hold (GK_HOLD_TICKS) + safe distribution;
+--     control handoffs normalize inherited gait to walk.
+-- The nine G1-G4 replays are SERIALIZATION-ONLY changes: stripping the v10 additions
+-- (p*.ai_tackle / p*.ai_gait / ball.settle + header) from each final state reproduces
+-- its F-07 v9 hash EXACTLY (verified for all nine; training runs no AI/match/combat,
+-- so trajectories are byte-identical). The g2-scroll camera trace is UNCHANGED.
+--   g1-smoke:               640489d8 (v9) -> da7eee3d (v10 serialization only)
+--   g1-four-player:         970b75b0 (v9) -> 51eac907 (v10 serialization only)
+--   g2-scroll:              4ca21554 (v9) -> 7cabb8a1 (v10 serialization only)
+--   g3-movement:            7b5c59cb (v9) -> ffeac9dc (v10 serialization only)
+--   g3-jump:                84a50233 (v9) -> f5c40edd (v10 serialization only)
+--   g4-ball-physics:        550efcb8 (v9) -> fa864906 (v10 serialization only)
+--   g4-dribbling:           cd9b839b (v9) -> b0209d41 (v10 serialization only)
+--   g4-possession-transfer: dc6be618 (v9) -> 83bef265 (v10 serialization only)
+--   g4-smoke:               7aa010c0 (v9) -> ae01b789 (v10 serialization only)
+-- G5 replays change from BOTH v10 serialization and the F-08 behavior fixes:
+--   g5-kickoff:    232f3f78 -> 3a16cc4a (kickoff -> play; AI contextual gait)
+--   g5-human-goal: e7363147 -> 089feb69 (octant-targeted HUMAN shot still scores 1-0)
+--   g5-ai-goal:    fb5ed2ff -> 6a0df312 (idle human -> AI goal; window 700->1000 ticks:
+--                  fairer AI pace builds up slightly slower, seed 4 first goal ~941;
+--                  keeper distributes to a safe teammate instead of the most advanced)
+--   g5-setpieces:  21d6e9c0 -> d719230b (pass out -> throw-in consumed once)
+--   g5-fullmatch:  25d2a480 -> ad7da9ca (idle-human match to FULL TIME, result 2)
+--   g5-smoke:      e7363147 -> 089feb69 (runtime smoke mirrors g5-human-goal)
+-- g5-tackling re-authored (seed 7 -> 11): the F-08 AI changes moved the carrier
+-- trajectory, so the F-07 window-steal timeline was re-generated deterministically
+-- (slide at 200, window steal at 203, carrier 9 down, control stable on player 1).
+--   g5-tackling:   b73912b1 -> 94082d57
+-- All hashes independently re-verified with exact-integer Python (FNV-1a-add).
+--
+-- G5 F-08 delta review (2026-12-18, independent reviewer CHANGES REQUESTED): the
+-- reviewer reproduced three stale-intent failures with controlled fixtures: (1) a
+-- delayed AI tackle bypassed a NEW carrier's acquisition grace; (2) a delayed AI
+-- tackle self-knockdown the attacker against a far immune keeper; (3) a human steal
+-- was re-stolen by an older AI intent resolving later in the SAME tick. Root cause:
+-- AI tackle eligibility was checked in ai.decide() but not revalidated at action
+-- resolution (AB_WINDOW ticks later), and the acquisition stamp landed only after
+-- all same-tick actions/pickup resolved. Fix: record the committed AI action kind
+-- (p.ai_intent: PASS/TACKLE/SHOOT), revalidate tackle eligibility AT EXECUTION
+-- (current carrier, grace, cooldown, keeper immunity, height, reach), stamp the
+-- acquisition grace at the actual possession transition (human steal + AI steal) so
+-- later same-tick actions see it, cancel stale AI pass/shot intents (no unintended
+-- tackle/shoulder), and cancel invalid AI keeper attacks WITHOUT self-knockdown
+-- (human keeper-immunity contract preserved). F-07 mechanics + F-08 tuning unchanged.
+-- Canonical serialization grew v10 -> v11 (p.ai_intent, future-affecting, inert 0 in
+-- training). ALL SIXTEEN committed replays are SERIALIZATION-ONLY over v10: stripping
+-- p*.ai_intent + reverting the header reproduces each v10 hash EXACTLY (the stale-intent
+-- bugs do not manifest in the committed timelines). Training G1-G4 byte-identical.
+--   g1-smoke:               da7eee3d (v10) -> 8a28cd75 (v11 serialization only)
+--   g1-four-player:         51eac907 (v10) -> 414b81ca (v11 serialization only)
+--   g2-scroll:              7cabb8a1 (v10) -> 47ec56d3 (v11 serialization only)
+--   g3-movement:            ffeac9dc (v10) -> 2249bda6 (v11 serialization only)
+--   g3-jump:                f5c40edd (v10) -> 89723f51 (v11 serialization only)
+--   g4-ball-physics:        fa864906 (v10) -> 9a84c380 (v11 serialization only)
+--   g4-dribbling:           b0209d41 (v10) -> 0752d1ad (v11 serialization only)
+--   g4-possession-transfer: 83bef265 (v10) -> 7a248739 (v11 serialization only)
+--   g4-smoke:               ae01b789 (v10) -> 73f2e567 (v11 serialization only)
+--   g5-kickoff:             3a16cc4a (v10) -> b62ec160 (v11 serialization only)
+--   g5-human-goal:          089feb69 (v10) -> 81984675 (v11 serialization only)
+--   g5-ai-goal:             6a0df312 (v10) -> 6e6fba24 (v11 serialization only)
+--   g5-setpieces:           d719230b (v10) -> 755f607d (v11 serialization only)
+--   g5-fullmatch:           ad7da9ca (v10) -> 3e95bfe2 (v11 serialization only)
+--   g5-tackling:            94082d57 (v10) -> 03919744 (v11 serialization only)
+--   g5-smoke:               089feb69 (v10) -> 81984675 (v11 serialization only)
+-- Six new tests/test_f08.lua delta regressions cover the three reproduced failures,
+-- stale pass/shot intents, and a valid tackle after protection expires.
+-- All hashes independently re-verified with exact-integer Python (FNV-1a-add).
 return {
-  ["g1-smoke"] = "5e9c26ab",
-  ["g1-four-player"] = "1ac6df94",
-  ["g2-scroll"] = "ab13b8e5",
-  ["g3-movement"] = "4acd9fe8",
-  ["g3-jump"] = "8e8a4095",
-  ["g4-ball-physics"] = "c01f52d5",
-  ["g4-dribbling"] = "b107736f",
-  ["g4-possession-transfer"] = "28b07ba2",
-  ["g4-smoke"] = "55a1f446",
+  ["g1-smoke"] = "8a28cd75",
+  ["g1-four-player"] = "414b81ca",
+  ["g2-scroll"] = "47ec56d3",
+  ["g3-movement"] = "2249bda6",
+  ["g3-jump"] = "89723f51",
+  ["g4-ball-physics"] = "9a84c380",
+  ["g4-dribbling"] = "0752d1ad",
+  ["g4-possession-transfer"] = "7a248739",
+  ["g4-smoke"] = "73f2e567",
+  ["g5-kickoff"] = "b62ec160",
+  ["g5-human-goal"] = "81984675",
+  ["g5-ai-goal"] = "6e6fba24",
+  ["g5-setpieces"] = "755f607d",
+  ["g5-fullmatch"] = "3e95bfe2",
+  ["g5-smoke"] = "81984675",
+  ["g5-tackling"] = "03919744",
 }

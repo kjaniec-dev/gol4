@@ -20,12 +20,33 @@ local fx = require("src.sim.fixed")
 local balldata = require("src.data.ball")
 local movement = require("src.data.movement")
 local pitch = require("src.data.pitch")
+local matchdata = require("src.data.match")
 
 local ball = {}
 
 -- Pure geometry helpers (re-exported from data/ball for sim-side callers).
 ball.dist2 = balldata.dist2
 ball.radius2 = balldata.radius2
+
+-- Octant-snapped aim unit vector for targeted kicks (review F-06). Chooses the
+-- nearest of the eight arcade kick directions to the target vector (dx, dy)
+-- using the 22.5-degree octant boundaries: tan(22.5) = sqrt(2)-1 ~ 106/256
+-- (balldata.AIM_TAN22). Per-axis sign snapping turned any tiny vertical offset
+-- into a 45-degree kick; this keeps a mostly-horizontal target horizontal (and
+-- mostly-vertical vertical) so passes/shots meaningfully reach the selected
+-- teammate / goal mouth while preserving the original 8-direction character.
+-- Ties on a boundary resolve toward the cardinal axis. Pure integer math.
+function ball.aim_unit(dx, dy)
+  if dx == 0 and dy == 0 then return 0, 0 end
+  local sx = (dx > 0) and 1 or (dx < 0) and -1 or 0
+  local sy = (dy > 0) and 1 or (dy < 0) and -1 or 0
+  local ax, ay = math.abs(dx), math.abs(dy)
+  if ax == 0 then return 0, sy end
+  if ay == 0 then return sx, 0 end
+  if ay * fx.SCALE <= ax * balldata.AIM_TAN22 then return sx, 0 end
+  if ax * fx.SCALE <= ay * balldata.AIM_TAN22 then return 0, sy end
+  return sx, sy
+end
 
 local X_MIN = fx.from_int(pitch.PLAY_X0)
 local X_MAX = fx.from_int(pitch.PLAY_X1)
@@ -47,6 +68,9 @@ function ball.new()
     lock_player = 0,            -- kicker who cannot re-acquire until lock expires
     lock_tick = -1000,
     last_touch = 0,             -- last player to touch the ball (0 = none)
+    -- F-08: tick the current owner acquired the ball (match-only AI tackle grace;
+    -- inert -1000 in training). Canonical: it gates future AI tackle decisions.
+    settle = -1000,
     -- Environmental hooks (G11/G12): canonical flags, no G4 mechanics.
     wet = balldata.WET_DEFAULT,
     electrified = balldata.ELECTRIFIED_DEFAULT,
@@ -62,7 +86,63 @@ function ball.new()
     out_y = 0,
     out_z = 0,
     out_player = 0,
+    -- G5: swept goal-line crossing record (paired with the FIRST out event).
+    -- line_y/line_z are interpolated AT the goal-line plane (not the clamped
+    -- end position), so goal-mouth / crossbar tests use the actual crossing.
+    -- Canonical; consumed/cleared by the match rules. NONE when no crossing.
+    line_side = balldata.OUT.NONE,
+    line_tick = -1000,
+    line_y = 0,
+    line_z = 0,
   }
+end
+
+-- G5: record a swept goal-line crossing for the FIRST boundary event. Uses the
+-- pre-step position (px/py/pz) and the post-step, pre-clamp position (x/y/z) to
+-- interpolate the exact y/z at the goal-line plane. Only records while no out
+-- event is pending, so it stays paired with that event. Pure fixed-point.
+local function line_cross(b, tick)
+  if b.out_side ~= balldata.OUT.NONE then return end
+  local x0, x1 = b.px, b.x
+  local side, plane = balldata.OUT.NONE, 0
+  if x0 >= X_MIN and x1 < X_MIN then
+    side, plane = balldata.OUT.LEFT, X_MIN
+  elseif x0 <= X_MAX and x1 > X_MAX then
+    side, plane = balldata.OUT.RIGHT, X_MAX
+  end
+  if side == balldata.OUT.NONE then return end
+  local dx = x1 - x0
+  if dx == 0 then return end
+  local t = fx.clamp(fx.div(plane - x0, dx), 0, fx.from_int(1))
+  b.line_side, b.line_tick = side, tick
+  b.line_y = b.py + fx.mul(b.y - b.py, t)
+  b.line_z = b.pz + fx.mul(b.z - b.pz, t)
+end
+
+-- Consume/clear the swept goal-line record (match rules). Returns the record or
+-- nil. The ONLY way line fields are cleared besides repositioning.
+function ball.consume_line(b)
+  if b.line_side == balldata.OUT.NONE then return nil end
+  local ev = { side = b.line_side, tick = b.line_tick, y = b.line_y, z = b.line_z }
+  b.line_side, b.line_tick = balldata.OUT.NONE, -1000
+  b.line_y, b.line_z = 0, 0
+  return ev
+end
+
+-- G5: clear all motion / possession / boundary hooks for a fresh placement
+-- (kickoff / set piece). Keeps the G4 environmental flags (wet/electrified/buried)
+-- and last_touch identity. The caller sets position + owner afterwards.
+function ball.reset_placement(b)
+  b.z, b.vz = 0, 0
+  b.vx, b.vy = 0, 0
+  b.touch_timer = 0
+  b.lock_player, b.lock_tick = 0, -1000
+  b.settle = -1000 -- F-08: fresh placement clears the acquisition grace stamp
+  b.out_side, b.out_tick = balldata.OUT.NONE, -1000
+  b.out_x, b.out_y, b.out_z, b.out_player = 0, 0, 0, 0
+  b.line_side, b.line_tick = balldata.OUT.NONE, -1000
+  b.line_y, b.line_z = 0, 0
+  b.state = balldata.STATE.HELD
 end
 
 -- Clamp a free ball to the playable rectangle; record the FIRST boundary
@@ -162,6 +242,7 @@ function ball.step_free(b, tick)
     b.y = b.y + b.vy
     b.state = balldata.STATE.ROLL
   end
+  line_cross(b, tick)
   clamp_free(b, tick)
 end
 
@@ -191,14 +272,19 @@ function ball.give(b, player_id)
   b.last_touch = player_id
 end
 
--- Height-aware, grounded-only pickup eligibility for one player.
+-- Height-aware, grounded-only pickup eligibility for one player. G5: the
+-- goalkeeper (p.is_gk) catches with a larger reach/height (only keeper catches,
+-- DOCUMENTED S4; full keeper mechanics G7). Field players use the G4 foot model.
 local function eligible(b, p, tick)
+  if p.down_timer > 0 or p.getup_timer > 0 then return false end -- incapacitated (F-01)
   if p.z ~= 0 or p.vz ~= 0 then return false end -- feet only, no aerial grabs
-  if b.z > balldata.PICKUP_MAX_Z then return false end
+  local max_z = p.is_gk and matchdata.GK_CATCH_MAX_Z or balldata.PICKUP_MAX_Z
+  local radius = p.is_gk and matchdata.GK_CATCH_RADIUS or balldata.PICKUP_RADIUS
+  if b.z > max_z then return false end
   if b.lock_player == p.id and (tick - b.lock_tick) <= balldata.KICK_LOCK then
     return false
   end
-  return ball.dist2(b.x, b.y, p.x, p.y) <= balldata.radius2(balldata.PICKUP_RADIUS)
+  return ball.dist2(b.x, b.y, p.x, p.y) <= balldata.radius2(radius)
 end
 
 -- Resolve pickup of a free ball: nearest eligible player wins; exact distance
@@ -229,6 +315,12 @@ local function at_feet(b, p)
   b.vx, b.vy = 0, 0
   clamp_held(b)
 end
+
+-- F-07: a direct steal must land the ball at the stealer's feet. The human
+-- slide reach measures to the ball OR the carrier, so ownership can transfer
+-- while the ball is on the far side of the carrier (beyond CONTROL_RADIUS);
+-- without placement, step_held would instantly pop it loose again.
+ball.place_at_feet = at_feet
 
 -- One tick of POSSESSED-ball control (dribble touches / carry / idle).
 -- Returns true if control was lost this tick (ball becomes free).

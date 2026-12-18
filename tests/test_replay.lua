@@ -7,7 +7,7 @@ local input = require("src.sim.input")
 local expected = require("tests.replays.expected")
 
 local function play(scenario)
-  local w = sim.new({ seed = scenario.seed, players = scenario.players })
+  local w = sim.from_scenario(scenario)
   local tl = input.timeline(scenario.ticks, scenario.players, scenario.events)
   for t = 1, scenario.ticks do
     sim.step(w, tl[t])
@@ -25,6 +25,13 @@ local scenarios = {
   require("tests.replays.ball_physics"),
   require("tests.replays.dribbling"),
   require("tests.replays.possession_transfer"),
+  require("tests.replays.g5_kickoff"),
+  require("tests.replays.g5_human_goal"),
+  require("tests.replays.g5_ai_goal"),
+  require("tests.replays.g5_setpieces"),
+  require("tests.replays.g5_fullmatch"),
+  require("tests.replays.tackling"),
+  require("src.smoke_g5"),
 }
 
 local cases = {}

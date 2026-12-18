@@ -4,7 +4,7 @@
 LUA  ?= luajit
 LOVE ?= love
 
-.PHONY: test check lint syntax run smoke shots clean
+.PHONY: test check lint syntax run smoke shots shots-g5 gif-g5 evidence-g5 gif-tackle evidence-tackle clean
 
 ## Run the headless deterministic test suite
 test:
@@ -30,19 +30,41 @@ run:
 	$(LOVE) .
 
 ## Headless capture of the canonical smoke scenarios (CI hash sources):
-## G1 foundation smoke + G4 runtime smoke (ball actions + possession).
+## G1 foundation + G4 ball + G5 match runtime smokes.
 smoke:
 	@mkdir -p build
 	$(LUA) tools/replay.lua --scenario src/smoke.lua \
 		--out build/gol4_smoke.jsonl --hash build/hash_headless.txt
 	$(LUA) tools/replay.lua --scenario src/smoke_g4.lua \
 		--out build/gol4_smoke_g4.jsonl --hash build/hash_headless_g4.txt
+	$(LUA) tools/replay.lua --scenario src/smoke_g5.lua \
+		--out build/gol4_smoke_g5.jsonl --hash build/hash_headless_g5.txt
 
 ## Render screenshot evidence (requires LÖVE 11.5 + an X server / xvfb):
 ## G2 framing + G3 movement + G4 ball scenarios (tools/shots.lua).
 shots:
 	@mkdir -p build/shots
 	GOL4_SHOTS_OUT=$(CURDIR)/build/shots $(LOVE) . --shots
+
+## G5 match evidence: screenshots + gameplay GIF, assembled into docs/evidence/g5.
+shots-g5:
+	@mkdir -p build/shots
+	GOL4_SHOTS_OUT=$(CURDIR)/build/shots $(LOVE) . --g5shots
+
+gif-g5:
+	@mkdir -p build/gif_g5
+	GOL4_GIF_OUT=$(CURDIR)/build/gif_g5 $(LOVE) . --g5gif
+
+evidence-g5: shots-g5 gif-g5
+	python3 tools/make_evidence_g5.py
+
+## G5 F-07 tackling evidence: miss + steal GIF against moving AI carriers.
+gif-tackle:
+	@mkdir -p build/gif_tackle
+	GOL4_GIF_OUT=$(CURDIR)/build/gif_tackle $(LOVE) . --tacklegif
+
+evidence-tackle: gif-tackle
+	python3 tools/make_evidence_tackle.py
 
 clean:
 	rm -rf build

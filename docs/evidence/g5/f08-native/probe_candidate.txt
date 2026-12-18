@@ -1,0 +1,115 @@
+=== F-08 probe (seeds: 1,2,3,4,5,6) ===
+
+-- Part 1: AI gait census (idle human, 3600 live ticks/seed) --
+team1 AI: idle=7.9% walk=89.8% dash=2.3% hustle=0.0% | mean_speed=0.775 px/tick | dash+2.3%
+team2 AI: idle=6.6% walk=79.4% dash=13.9% hustle=0.0% | mean_speed=0.883 px/tick | dash+13.9%
+AI chaser dash ticks from BEYOND AI_CHASE_RADIUS (200px): 0
+
+-- Part 2: active-human playability (autopilot, up to full match) --
+seed=1 goals=30-0 human_steals=137 ai_steals=46 direct_resteal<30t=40 pass_ok=80 switches=118
+seed=2 goals=29-0 human_steals=127 ai_steals=46 direct_resteal<30t=38 pass_ok=72 switches=102
+seed=3 goals=29-0 human_steals=122 ai_steals=50 direct_resteal<30t=42 pass_ok=62 switches=103
+seed=4 goals=22-0 human_steals=120 ai_steals=49 direct_resteal<30t=36 pass_ok=85 switches=133
+seed=5 goals=27-0 human_steals=131 ai_steals=39 direct_resteal<30t=33 pass_ok=81 switches=128
+seed=6 goals=15-0 human_steals=129 ai_steals=66 direct_resteal<30t=52 pass_ok=103 switches=144
+TOTAL A-edges AI=838 human=2376 | B-edges AI=0 human=406 | AI tackle attempts=36
+TOTAL steals human=766 ai=296 | fast re-steals(<=30t)=718 (human 241) | pass receptions=483 seq2=0
+human possession spells: n=1474 mean=16.4 ticks median~14 | >=60t attack spells=64
+AI possession spells: n=1517 mean=24.0 ticks
+sprint activation latency after handoff: n=563 mean=20.2 ticks
+goals human=152 ai=0 | control switches=728
+human spell END cause: direct steal=296 | own kick/loose=1178 (attack) | DIRECT re-steals<=30t=241
+ticks from human acquisition to FIRST AI tackle attempt: n=36 mean=58.3 min=20 (grace=24)
+
+-- Part 3: F-08B goal-mouth (idle human) --
+seed=1 keeper episodes=16 max_hold=99 ticks (1.65s)
+seed=2 keeper episodes=18 max_hold=63 ticks (1.05s)
+seed=3 keeper episodes=29 max_hold=99 ticks (1.65s)
+seed=4 keeper episodes=37 max_hold=99 ticks (1.65s)
+seed=5 keeper episodes=30 max_hold=99 ticks (1.65s)
+seed=6 keeper episodes=6 max_hold=63 ticks (1.05s)
+keeper hold: n=136 mean=37.9 ticks (0.63s) max=99 ticks (1.65s) [intended 45 ticks = 0.75s]
+AI tackle attempts on immune keeper=0 | attacker knockdowns near keeper=0
+
+-- per-tick diagnostic trace (longest keeper episode, seed-agnostic) --
+  t=1936 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1937 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1938 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1939 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1940 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1941 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1942 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1943 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1944 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1945 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1946 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1947 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1948 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1949 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1950 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1951 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1952 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1953 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1954 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1955 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1956 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1957 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1958 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1959 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1960 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1961 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1962 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1963 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1964 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1965 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1966 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1967 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1968 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1969 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1970 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1971 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1972 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1973 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1974 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1975 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1976 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1977 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1978 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1979 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1980 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1981 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1982 ball=(50,112,z0) owner=6 state=2 gk_hold=1982
+  t=1983 ball=(49,112,z0) owner=6 state=2 gk_hold=1982
+  t=1984 ball=(47,112,z0) owner=6 state=2 gk_hold=1982
+  t=1985 ball=(46,112,z0) owner=6 state=2 gk_hold=1982
+  t=1986 ball=(44,112,z0) owner=6 state=2 gk_hold=1982
+  t=1987 ball=(43,112,z0) owner=6 state=2 gk_hold=1982
+  t=1988 ball=(42,112,z0) owner=6 state=2 gk_hold=1982
+  t=1989 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=1990 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=1991 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=1992 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=1993 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=1994 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=1995 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=1996 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=1997 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=1998 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=1999 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2000 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2001 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2002 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2003 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2004 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2005 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2006 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2007 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2008 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2009 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2010 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2011 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2012 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2013 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2014 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2015 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  ... (19 more ticks)

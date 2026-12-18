@@ -14,6 +14,8 @@ local pr = require("src.render.pitch")
 local sprites = require("src.render.sprites")
 local ballart = require("src.render.ball")
 local balldata = require("src.data.ball")
+local font = require("src.render.font")
+local md = require("src.data.match")
 
 local draw = {}
 
@@ -30,12 +32,14 @@ function draw.player_bottom_row(sy)
   return sy + math.max(draw.SPRITE_FEET_OFF, draw.SHADOW_RY)
 end
 
-local font
 local player_images
 local ball_images
 
+-- Debug mode toggle (technical readout). Off by default; the match HUD shows
+-- only gameplay information. Toggled by the match scene (debug key).
+draw.debug = false
+
 function draw.init()
-  font = love.graphics.newFont(8)
   pr.init()
   player_images = sprites.build()
   ball_images = ballart.build()
@@ -44,12 +48,11 @@ end
 function draw.boot(elapsed)
   love.graphics.setColor(0.05, 0.05, 0.1)
   love.graphics.rectangle("fill", 0, 0, 256, 240)
-  love.graphics.setColor(1, 1, 1)
-  love.graphics.setFont(font)
-  love.graphics.printf("GOL4", 0, 100, 256, "center")
-  love.graphics.printf("G4 ball physics — booting match", 0, 120, 256, "center")
+  font.printf("GOL4", 0, 96, 256, { 1, 1, 1, 1 })
+  font.printf("NEKKETSU SOCCER", 0, 112, 256, { 1, 0.85, 0.2, 1 })
+  font.printf("BOOTING MATCH", 0, 128, 256, { 0.7, 0.9, 1, 1 })
   local dots = math.floor(elapsed * 4) % 4
-  love.graphics.printf(string.rep(".", dots), 0, 136, 256, "center")
+  font.printf(string.rep(".", dots), 0, 140, 256, { 1, 1, 1, 1 })
 end
 
 local function interp(prev, cur, alpha)
@@ -134,7 +137,7 @@ local function draw_player(p, cam, alpha, tick)
   local view, flip = sprites.view_for_face(p.face)
   local anim = sprites.anim_for_action(p.action or 0) or sprites.anim_for_state(p.state)
   local idx = sprites.frame_index(anim, tick, p.gait)
-  local img = player_images[p.id][view][anim][idx + 1]
+  local img = player_images[p.kit or p.id][view][anim][idx + 1]
   local feet = y - zpx -- sprite feet row lifted by elevation
   local draw_y = feet - sprites.H + draw.SPRITE_FEET_OFF
   love.graphics.setColor(1, 1, 1, 1)
@@ -145,38 +148,196 @@ local function draw_player(p, cam, alpha, tick)
   end
 end
 
+-- G5: clear controlled-player indicator (a small marker above the sprite).
+-- Render-only; reads world.controlled. Pure position math via the same projection.
+local function draw_controlled_marker(world, cam, alpha)
+  if not world.match then return end
+  local p = world.players[world.controlled]
+  if not p then return end
+  local x, y = draw.player_screen_pos(p, cam, alpha)
+  local zpx = draw.player_elevation_px(p, alpha)
+  local top = y - zpx - sprites.H - 4
+  love.graphics.setColor(1, 0.85, 0.2, 1)
+  love.graphics.polygon("fill", x - 3, top, x + 3, top, x, top + 3)
+end
+
+-- One HUD player card: name, number + position, controller marker ("1" / "C").
+-- Names are truncated to 7 chars so two cards fit a panel without touching.
+local function player_card(p, x, y, marker, color)
+  if not p then return end
+  font.print(p.name:sub(1, 7), x, y, color)
+  font.print(p.number .. " " .. p.role, x, y + 9, { 0.8, 0.8, 0.8, 1 })
+  font.print(marker, x, y + 18, { 1, 0.85, 0.2, 1 })
+end
+
+local function nearest_field(world, team, exclude)
+  local b = world.ball
+  local best, best_d2
+  for _, p in ipairs(world.players) do
+    if p.team == team and not p.is_gk and p.id ~= exclude then
+      local dx, dy = p.x - b.x, p.y - b.y
+      local d2 = dx * dx + dy * dy
+      if not best or d2 < best_d2 then best, best_d2 = p, d2 end
+    end
+  end
+  return best
+end
+
+-- Mini pitch map with the ball dot (center panel). Render-only.
+local function minimap(world, x, y, w, h)
+  love.graphics.setColor(0.1, 0.55, 0.2, 1)
+  love.graphics.rectangle("fill", x, y, w, h)
+  love.graphics.setColor(1, 1, 1, 1)
+  love.graphics.rectangle("line", x, y, w, h)
+  love.graphics.line(x + w / 2, y, x + w / 2, y + h)
+  love.graphics.circle("line", x + w / 2, y + h / 2, 3)
+  local b = world.ball
+  local bx = x + math.floor((b.x / 256 - pitch.PLAY_X0) / (pitch.PLAY_X1 - pitch.PLAY_X0) * w)
+  local by = y + math.floor((b.y / 256 - pitch.PLAY_Y0) / (pitch.PLAY_Y1 - pitch.PLAY_Y0) * h)
+  bx = math.max(x + 1, math.min(x + w - 2, bx))
+  by = math.max(y + 1, math.min(y + h - 2, by))
+  love.graphics.setColor(1, 1, 1, 1)
+  love.graphics.rectangle("fill", bx - 1, by - 1, 3, 3)
+end
+
+local function clock_str(clock)
+  local secs = math.floor(clock / 60)
+  local m = math.floor(secs / 60)
+  local s = secs % 60
+  -- display caps at the half length during stoppage (amount not shown; provisional)
+  if m >= 2 then m, s = 2, 0 end
+  return string.format("%d:%02d", m, s)
+end
+
+-- G5 match HUD: three panels inspired by the documented original layout
+-- (S21 frames 02-06): own-team player cards + switch arrow, centre clock + half +
+-- score + mini pitch, opponent player cards; a message line; GOAL! / HALF TIME /
+-- FULL TIME presentations. Technical readout only in debug mode.
+local function draw_match_hud(world, debug)
+  local m = world.match
+  local y = pitch.VIEW_H
+  love.graphics.setColor(0, 0, 0, 1)
+  love.graphics.rectangle("fill", 0, y, pitch.VIEW_W, pitch.HUD_H)
+  love.graphics.setColor(1, 1, 1, 1)
+  love.graphics.rectangle("fill", 0, y - 2, pitch.VIEW_W, 2)
+
+  local white = { 1, 1, 1, 1 }
+  local t1, t2 = m.teams[1], m.teams[2]
+  -- panel frames
+  love.graphics.setColor(1, 1, 1, 1)
+  love.graphics.rectangle("line", 2, y + 2, 98, 48)
+  love.graphics.rectangle("line", 104, y + 2, 48, 48)
+  love.graphics.rectangle("line", 156, y + 2, 98, 48)
+
+  -- left: controlled + switch candidate (team 1)
+  local ctrl = world.players[world.controlled]
+  local cand = nearest_field(world, 1, world.controlled)
+  player_card(ctrl, 5, y + 5, "1", white)
+  font.print(">", 48, y + 14, { 1, 0.85, 0.2, 1 })
+  player_card(cand, 54, y + 5, "C", white)
+
+  -- right: opponent nearest + next (team 2)
+  local o1 = nearest_field(world, 2, nil)
+  local o2 = nearest_field(world, 2, o1 and o1.id)
+  player_card(o1, 159, y + 5, "C", white)
+  font.print(">", 202, y + 14, { 1, 0.85, 0.2, 1 })
+  player_card(o2, 208, y + 5, "C", white)
+
+  -- centre: half flag + clock, score, mini pitch
+  font.printf(m.half .. " " .. clock_str(m.clock), 104, y + 4, 48, white)
+  font.printf(m.score[1] .. "-" .. m.score[2], 104, y + 13, 48, { 1, 0.85, 0.2, 1 })
+  minimap(world, 108, y + 24, 40, 22)
+
+  -- team labels above the panels
+  font.print(t1.short, 5, y - 10, white)
+  font.print_right(t2.short, 251, y - 10, white)
+
+  -- GOAL! replaces the HUD band (documented original character, S21 frame 06).
+  if m.phase == md.PHASE.GOAL then
+    love.graphics.setColor(0, 0, 0, 1)
+    love.graphics.rectangle("fill", 0, y, pitch.VIEW_W, pitch.HUD_H)
+    local who = m.last_goal.team == 1 and t1.short or t2.short
+    font.printf("GOAL!", 0, y + 8, pitch.VIEW_W, { 1, 0.6, 0.2, 1 })
+    font.printf(who .. (m.last_goal.own and " (OWN)" or ""), 0, y + 24, pitch.VIEW_W, white)
+  end
+
+  -- Phase banners / presentations over the playfield (clean, readable).
+  local function banner(text, color)
+    font.printf(text, 0, 6, pitch.VIEW_W, color or { 0.7, 0.9, 1, 1 })
+  end
+  local function overlay(lines)
+    love.graphics.setColor(0, 0, 0, 0.82)
+    love.graphics.rectangle("fill", 48, 64, 160, 64)
+    love.graphics.setColor(1, 1, 1, 1)
+    love.graphics.rectangle("line", 48, 64, 160, 64)
+    local ly = 72
+    for _, ln in ipairs(lines) do
+      font.printf(ln[1], 48, ly, 160, ln[2])
+      ly = ly + 12
+    end
+  end
+  if m.phase == md.PHASE.KICKOFF then
+    banner("KICK OFF")
+  elseif m.phase == md.PHASE.RESTART then
+    local name = m.restart == md.RESTART.THROWIN and "THROW IN"
+      or m.restart == md.RESTART.CORNER and "CORNER" or "GOAL KICK"
+    banner(name)
+  elseif m.phase == md.PHASE.HALFTIME then
+    overlay({
+      { "HALF TIME", { 1, 0.85, 0.2, 1 } },
+      { t1.short .. " " .. m.score[1] .. " - " .. m.score[2] .. " " .. t2.short, white },
+    })
+  elseif m.phase == md.PHASE.FULLTIME then
+    local res = m.result == 1 and "YOU WIN!" or m.result == 2 and "YOU LOSE" or "DRAW"
+    overlay({
+      { "FULL TIME", { 1, 0.85, 0.2, 1 } },
+      { t1.short .. " " .. m.score[1] .. " - " .. m.score[2] .. " " .. t2.short, white },
+      { res, { 1, 0.85, 0.2, 1 } },
+      { "A: REMATCH", { 0.7, 0.9, 1, 1 } },
+    })
+  end
+  if world.paused then
+    banner("PAUSED", { 1, 1, 1, 1 })
+  end
+  if debug then
+    font.print("T" .. world.tick .. " C" .. world.controlled, 5, y + 44, { 0.5, 1, 0.5, 1 })
+    local b = world.ball
+    font.print_right("O" .. b.owner .. " " .. balldata.STATE_NAMES[b.state], 251, y + 44, { 0.5, 1, 0.5, 1 })
+  end
+end
+
+-- Legacy training HUD (G1-G4): keeps the debug readout for the training scene and
+-- the G2/G3/G4 evidence renders. Technical info is debug-only in the match HUD.
 local function draw_hud(world, cam)
+  if world.match then
+    draw_match_hud(world, draw.debug)
+    return
+  end
   love.graphics.setColor(0, 0, 0, 1)
   love.graphics.rectangle("fill", 0, pitch.VIEW_H, pitch.VIEW_W, pitch.HUD_H)
   love.graphics.setColor(1, 1, 1, 1)
   love.graphics.rectangle("fill", 0, pitch.VIEW_H - 2, pitch.VIEW_W, 2)
-  love.graphics.setFont(font)
-  -- placeholder HUD (full score/clock/portraits HUD is G5)
   for i = 1, #world.players do
     local kit = sprites.KITS[i] or sprites.KITS[1]
     love.graphics.setColor(kit.j[1], kit.j[2], kit.j[3], 1)
     love.graphics.rectangle("fill", 6 + (i - 1) * 12, pitch.VIEW_H + 6, 8, 8)
   end
   love.graphics.setColor(1, 1, 1, 1)
-  love.graphics.print("GOL4 G4", 6, pitch.VIEW_H + 20)
-  love.graphics.print("R:reset T:train", 6, pitch.VIEW_H + 34)
-  love.graphics.printf(string.format("tick %d", world.tick), 0, pitch.VIEW_H + 6, pitch.VIEW_W, "center")
-  love.graphics.printf(string.format("cam %d,%d", geom.pixel(cam.x), geom.pixel(cam.y)),
-    0, pitch.VIEW_H + 20, pitch.VIEW_W - 6, "right")
-  -- G4 ball / possession readout (placeholder HUD; full score/clock is G5)
+  font.print("GOL4 TRAINING", 6, pitch.VIEW_H + 20)
+  font.printf(string.format("TICK %d", world.tick), 0, pitch.VIEW_H + 6, pitch.VIEW_W)
+  font.print_right(string.format("CAM %d,%d", geom.pixel(cam.x), geom.pixel(cam.y)),
+    pitch.VIEW_W - 6, pitch.VIEW_H + 20)
   local b = world.ball
   if b then
-    local label = b.owner ~= 0 and ("P" .. b.owner .. " ball") or "free ball"
-    love.graphics.printf(string.format("%s (%s)", label, balldata.STATE_NAMES[b.state] or "?"),
-      0, pitch.VIEW_H + 34, pitch.VIEW_W - 6, "right")
+    local label = b.owner ~= 0 and ("P" .. b.owner .. " BALL") or "FREE BALL"
+    font.print_right(label, pitch.VIEW_W - 6, pitch.VIEW_H + 34)
   end
   if world.paused then
-    love.graphics.printf("PAUSED (START to resume)", 0, pitch.VIEW_H + 34, pitch.VIEW_W, "center")
+    font.printf("PAUSED (START TO RESUME)", 0, pitch.VIEW_H + 34, pitch.VIEW_W)
   end
 end
 
 function draw.match(world, alpha)
-  -- Pause-stable presentation alpha (F-03): constant while paused.
   local a = draw.effective_alpha(world, alpha)
   local cam = draw.presented_cam(world, alpha)
   pr.draw_ground(cam)
@@ -192,6 +353,7 @@ function draw.match(world, alpha)
       draw_player(world.players[e.id], cam, a, world.tick)
     end
   end
+  draw_controlled_marker(world, cam, a)
   draw_hud(world, cam)
 end
 

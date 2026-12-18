@@ -380,6 +380,16 @@ exact trigger, set-piece placement rules, stoppage formula, goal detection geome
 **UNKNOWN:** knockdown duration (frames), invincibility/get-up windows, tackle hitboxes/reach,
 damage/stun model, strength comparison formula, recovery cancel rules. → G8 measurement.
 
+**G5 F-07 playability note (2026-12-15):** the owner's N4 finding (stealing with Z excessively
+difficult in actual play) was remediated with PROVISIONAL (ESTIMATED) human-side values — forgiving
+reach to the ball OR carrier, a committed forward slide with a short active steal window, visible
+whiff feedback + fair recovery, and stable control during attempts. These are reference-informed
+playability values within the DOCUMENTED slide-tackle character (S4/S9), NOT measured parity; the
+original reach/frames remain UNKNOWN (G8). The AI keeps the minimal G4/G5 instant ball-only steal
+(F-08 later adds AI-side fairness: committed attempts with cooldown/recovery, acquisition grace, and
+ball-at-feet placement; see the G5 F-08/F-08B note below).
+See `docs/PARITY_MATRIX.md` (G5 F-07 note) + `docs/evidence/g5/f07-native/`.
+
 ---
 
 ## 8. Headers, overhead kicks, special moves
@@ -662,3 +672,149 @@ copyrighted material (AGENTS.md).
 All require the emulator measurement pipeline in `MASTER_PLAN.md`. Until measured, implement
 clearly-marked **ESTIMATED** provisional constants and record them as such in the parity matrix;
 do **not** label them VERIFIED or claim parity.
+
+---
+
+## 17. G5 playable match (research + provisional model)
+
+**G5 research re-check (2026-12-14):** the accessible primary sources were re-fetched. The
+kunio.pl manual (S1) re-confirms the strategy screen (formations **2-1-2 / 1-2-2 / 2-2-1**;
+Nekketsu optimal slot order **9,10,11,5,3,12**), the 6-team versus list (Nekketsu, Italy,
+Germany, Argentina, Brazil, Cameroon) and the two-half match flow. The kunio.pl guide (S2)
+re-confirms **6 players per side** (5 field + 1 GK), per-team default tactics (Nekketsu 2-1-2,
+Korea 2-1-2), the transcribed roster stats and the play-zone / personality models. The kunio.pl
+review (S17-family) re-confirms the control model: **you control one field player (the captain)**
+while teammates are commandable / AI — control effectively transfers with play. The gallery
+frames (S21 02–06) were studied offline for the **HUD layout** (never committed): a bottom band
+of **three panels** — own-team two player cards (controller number or "C", face, name, position,
+boxed jersey number) with a **▶ switch arrow**; a centre panel with a **half-flag + count-up
+M:SS clock** and a **mini pitch map** (ball marker + owner number); an opponent two-card panel;
+a message line ("いけ!", "ごーる"); and a full-band **"GOAL!"** on scoring. S9/S10/S11/S19 remain
+behind the sandbox network-approval gate (G0 transcriptions stand); web search returned 403.
+**No emulator was run and no ROM is present, so no G5 numeric constant is measured.**
+
+**DOCUMENTED (model):** two **2-minute halves**, a **never-stopping count-up clock** with variable
+stoppage computed from goal difference / field situation (S7/S8); **no referee / no fouls**
+(S7/S8); set pieces = **throw-in / corner / penalty tie-break** (S7); **only the keeper catches**
+(S4); 6-player rosters in the three formations (S1/S2/S16); control one captain (S6/S17); league
+tie → **PK overtime** (S4). HUD three-panel character + GOAL! band is **SCREENSHOT-MEASURED
+(DOCUMENTED)** from S21.
+
+**UNKNOWN → PROVISIONAL (ESTIMATED) in G5** (implemented in `src/data/match.lua`,
+`src/sim/match.lua`, `src/sim/ai.lua`; pending measurement queues #1/#3/#4/#6):
+- **Stoppage formula** (M-10): 10 s per goal in the half, capped at 30 s. Monotonic, deterministic.
+- **Kickoff / restart placement & taker**: conceding team kicks off after a goal; set pieces place
+  the ball at the crossing and give it to the nearest eligible taker (throw-in = opposing last
+  toucher; corner = defender-last; goal kick = keeper). Original details UNKNOWN.
+- **Player-switch trigger**: auto-switch to the teammate who gains possession, else the nearest
+  field teammate to a loose ball (cooldown + hysteresis); never the keeper. HUD ▶ candidate shown.
+- **Goal-mouth / crossbar height**: mouth reuses the G2 cage width; a free ball must cross the
+  goal line **below CROSSBAR_Z (16 px)** and within the mouth to score (swept crossing). Possessed
+  balls clamp at the line and cannot score (must kick). Own goals credited to the opponent.
+- **Minimal AI / keeper / combat**: shape-holding teammates, single nearest chaser, carrier
+  dribble/pass/shoot, keeper line-positioning + catch + release, slide-steal knockdown + shoulder
+  power compare, keeper immune to attacks. All tuning ESTIMATED; full systems are G6/G7/G8.
+
+**G5 scope delivered:** deterministic match state machine (kickoff/play/goal/restart/half-time/
+full-time), scoring + own goals + exactly-once, throw-ins/corners/goal kicks, clock + stoppage +
+pause-freeze, win/lose/draw + PK hook, rematch, minimal AI + keepers + combat, three-panel pixel
+HUD + controlled-player marker. Canonical serialization **v6→v7**. **No parity claimed; nothing
+VERIFIED.** Evidence: `docs/evidence/g5/`.
+
+**G5 review remediation (2026-12-14):** six review findings corrected within G5 scope (no G6
+work, no asset/HUD redesign). All remain DOCUMENTED-character / ESTIMATED-quantities; **no parity
+claimed, nothing VERIFIED** (no emulator run).
+- **F-01 incapacitation:** downed / getting-up players cannot acquire, pass, shoot, float, tackle
+  or jump with the ball; a knockdown consistently drops the ball at the carrier's feet and clears
+  pending intents + tap memory; stale intents never fire during incapacity or after recovery; held
+  movement re-baselines to walk once recovery completes; switching / set-piece takers prefer
+  eligible (not downed/getting-up) players. Keeper immunity and the G4 action contracts preserved.
+- **F-02 input handoff:** physical controller edge history is kept separate from AI entity history
+  (and stored as a canonical copy, never the caller array). The controlled entity reads physical
+  controller history for its button/movement edges, so an AI→human handoff never fabricates a pass /
+  shot / jump / dash / hustle; `set_controlled` seeds walk so held movement stays responsive. Held
+  direction re-baselines when kickoff / restart / half-time becomes live; placement clears stale
+  pending intents. Non-live phases freeze the ball and players coherently; **FULLTIME continues no
+  gameplay and never changes the result**. Pause/resume behavior preserved.
+- **F-03 keeper clamp:** the keeper box uses **ordered** lower/upper bounds regardless of attack
+  direction (the right-side keeper previously inverted `fx.clamp`). Mirrored positioning +
+  interception verified on both sides in both halves. Placeholder keeper scope (full mechanics G7).
+- **F-04 canonical completeness:** serialization **v7→v8** adds the physical controller history
+  (`ctrl1..N`), formation identity (`m.form1/m.form2` stable codes) and the original first-half
+  kickoff team (`m.firstkick`). AI target midpoints use explicit integer halving (`fx.div`) so no
+  fractional Q8.8 value is silently truncated. Integer-only sim fields asserted across a full match.
+- **F-05 second-half kickoff:** tracked via `first_kick_team` (never overwritten by post-goal
+  kickoffs); the second half always kicks off to the opposite team regardless of goals scored
+  (regressions for 0/1/2/3 first-half goals).
+- **F-06 targeted kicking:** `aim_unit` snaps the target vector to the nearest of the eight arcade
+  kick octants using the 22.5° boundary (`tan 22.5° ≈ 106/256`, `balldata.AIM_TAN22`), instead of
+  per-axis signs (which turned any tiny vertical offset into a 45° kick). This is a minimal G5
+  targeting assist within the DOCUMENTED 8-direction kick character; advanced targeting is G6.
+  Pass reception now requires a **distinct intended teammate** to receive (not kicker re-acquisition);
+  human-goal evidence verifies the scoring player was under human control when the decisive shot was
+  taken; a separate scenario proves AI scoring. Training-mode G4 kick behavior is untouched.
+
+Canonical v8 goldens regenerated: the nine G1–G4 replays are **serialization-only** changes (stripping
+the v8 additions reproduces each G5 v7 hash exactly; independently re-verified with exact-integer
+Python). G5 replays change from both v8 and the behavior fixes; `g5-fullmatch` bound raised 17000→20000
+ticks (accurate AI targeting scores more vs an idle human, so seed 3 hits the stoppage cap in both
+halves = 18180 ticks; FULLTIME is frozen). **485 headless tests** incl. dedicated F-01..F-06
+regressions and a 12-seed full-match soak (all terminate cleanly, goals == goal-events). Evidence
+regenerated: `docs/evidence/g5/`.
+
+**G5 F-07 tackling playability (2026-12-15):** owner native acceptance N4 FAIL (stealing with Z
+excessively difficult during actual gameplay; all other N items PASS on reviewed HEAD `b94f35f`).
+Investigation (`tools/tackle_probe.lua`, headless deterministic duels + full-AI hunts) found BOTH
+restrictive tuning and technical defects: single-tick steal resolution after the 3-tick A+B delay,
+ball-only 14 px reach vs a dribble lead of up to 10 px (effective chase reach ~4 px), zero feedback /
+zero cost on failed attempts, and control flapping with ghost-fired pending intents (1→2→1).
+Remediation is match-mode, human-controlled only, all values PROVISIONAL (ESTIMATED) in
+`src/data/match.lua` (queues #4/#6): forgiving reach (18 px, ball OR carrier) with the ball placed at
+the tackler's feet on a steal; a committed forward slide (trigger 28 px, speed 3.0, active window
+8 ticks re-checking contact) giving reference-informed slide character and forgiving timing; fair
+recovery (10 ticks) that eats spam; stable control during pending intents / active slides and no
+ghost intents on handoff; drive-stickiness + shot follow-through so steals build attacks (owner
+addendum). Keeper immunity, airborne eligibility, knockdown recovery and determinism preserved; AI
+tackle behavior and training G1–G4 unchanged. Canonical **v8→v9** (`p.slide`); 14/15 committed
+replays serialization-only, `g5-setpieces` also reflects drive stickiness; new `g5-tackling` golden
+replay + 26 `tests/test_tackle.lua` regressions (**514 headless tests**); 12-seed soak clean; runtime
+↔ headless hashes agree. Evidence: `docs/evidence/g5/tackling.gif` + `docs/evidence/g5/f07-native/`
+(focused native N4 retest, agent-scripted; owner macOS N4 retest outstanding). **No parity claimed;
+nothing VERIFIED.** Full combat remains G8; PR #6 stays Draft.
+
+**G5 F-08 / F-08B AI fairness, match pace & goal-mouth recovery (2026-12-18):** owner blocking native
+feedback — (F-08) opponents sprinting constantly, the human unable to build an attack or sprint before
+an immediate re-steal; (F-08B) the ball stuck near the goal, opponents repeatedly slide-tackling an
+immune keeper, immediate AI re-steal on human recovery. Headless reproduction (`tools/f08_probe.lua`)
+confirmed the AI requested `GAIT_DASH` for every entity, `AI_CHASE_RADIUS` was unenforced, there was no
+reaction delay / tackle cooldown, `GK_HOLD_TICKS` was counted in decide cycles (~7.5 s hold), AI tackled
+the immune keeper repeatedly, and AI steals did not place the ball at the feet. Remediation is
+match-mode AI only, all values PROVISIONAL (ESTIMATED) in `src/data/match.lua` (queue #6): contextual
+gait (support/keeper walk, chaser-within-radius/carrier dash) + a gait governor; `AI_CHASE_RADIUS`
+enforced; acquisition grace (24 t) + per-player tackle cooldown (30 t) + committed recovery (10 t); AI
+never tackles an immune keeper; real-tick keeper hold + distribution `>= GK_DIST_MIN` (30 px); AI steals
+place the ball at the feet; handoff gait normalization. These are reference-informed playability values
+within the DOCUMENTED character (S4/S6/S9/S17), NOT measured parity; the original AI gait selection /
+reaction timing / keeper hold remain UNKNOWN (G6/G7). Keeper immunity, human G3 + F-07 slide contract,
+and training G1–G4 preserved (byte-identical). Canonical **v9→v10** (`p.ai_tackle`, `p.ai_gait`,
+`ball.settle`); nine G1–G4 goldens serialization-only, seven G5 goldens behavioral (`g5-tackling`
+re-authored). **531 headless tests** (15 F-08/F-08B regressions); 12-seed soak clean; runtime ↔ headless
+hashes agree. Before/after: team-2 AI dash+hustle 70.0%→13.8%, AI tackle attempts 844→35, keeper hold
+6.94 s→0.65 s, AI tackles on immune keeper 2278→0. Evidence: `docs/evidence/g5/f08-native/` (probe
+before/after + agent-scripted native session; owner macOS native acceptance outstanding). **No parity
+claimed; nothing VERIFIED.** Full tactical AI remains G6; PR #6 stays Draft.
+
+**G5 F-08 delta review (2026-12-18):** an independent reviewer reproduced three stale-intent failures
+with controlled fixtures (delayed AI tackle bypassing a new carrier's acquisition grace; attacker
+self-knockdown against a far immune keeper; same-tick re-steal of a human steal by an older AI intent).
+Root cause: AI tackle eligibility was checked at decision time but not revalidated at action resolution
+(`AB_WINDOW` ticks later), and the acquisition stamp landed after same-tick actions. Minimal correction:
+record the committed AI action kind (`p.ai_intent`) and revalidate tackle eligibility at execution
+(carrier, grace, cooldown, keeper immunity, height, reach); stamp acquisition at the possession
+transition; cancel stale AI pass/shot intents; cancel invalid AI keeper attacks without self-knockdown
+(human immunity preserved). These remain reference-informed playability rules within the DOCUMENTED
+character (S4/S6/S9), NOT measured parity; original AI reaction/decision timing is UNKNOWN (G6). F-07
+mechanics + F-08 tuning unchanged; training G1–G4 byte-identical. Canonical **v10→v11** (`p.ai_intent`);
+all 16 committed replays serialization-only over v10 (Python-verified). **537 headless tests** (6 delta
+regressions); 12-seed soak clean; probe metrics unchanged. Evidence refreshed in
+`docs/evidence/g5/f08-native/`. **No parity claimed; nothing VERIFIED.** PR #6 stays Draft.

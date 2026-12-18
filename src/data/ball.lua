@@ -143,6 +143,14 @@ ball.BURIED_DEFAULT = 0      -- 0/1 sand burial (hook)
 -- Out-of-play boundary side codes (canonical hook; set pieces are G5).
 ball.OUT = { NONE = 0, LEFT = 1, RIGHT = 2, FAR = 3, NEAR = 4 }
 
+-- Targeted-kick octant boundary (review F-06): tan(22.5deg) = sqrt(2)-1 as a
+-- Q8.8 numerator (106/256 = 0.4140625). A target whose |dy|/|dx| is below this
+-- snaps to the horizontal octant, above the reciprocal to the vertical octant,
+-- else diagonal. PROVISIONAL (ESTIMATED) aiming assist within the DOCUMENTED
+-- 8-direction kick character (S1/S4); the original targeting logic is UNKNOWN
+-- (G6 commands). Used by src.sim.ball.aim_unit. Queue #3/#6.
+ball.AIM_TAN22 = 106
+
 -- Octant facing -> unit direction vector (shared with movement octants).
 local OCT_DIR = {
   [0] = { 1, 0 }, [1] = { 1, 1 }, [2] = { 0, 1 }, [3] = { -1, 1 },

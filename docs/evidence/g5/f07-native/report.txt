@@ -1,0 +1,8 @@
+GOL4 G5 F-07 focused native N4 retest (agent-scripted, native LOVE 11.5 Linux runtime)
+Input path: scripted held keys -> love.keyboard.isDown stub -> mapping -> scene latch -> sim -> render -> HUD
+seed=20261214 final_tick=18180 half=2 score=10-0 result=WIN
+tackle_presses=12465 slide_commits=20 human_steals=37 whiffs=17
+control_switches=29 shots=170 human_goals=10 ai_goals=0 max_down=60
+phase=FULLTIME pk_hook=false
+LIMITATION: agent-scripted input on native Linux runtime; no physical controller / human.
+Owner macOS N4 retest remains the acceptance gate.

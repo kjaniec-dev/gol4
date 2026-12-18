@@ -28,8 +28,12 @@ movement.GAIT_DASH = 2
 movement.GAIT_HUSTLE = 3
 
 -- Movement states (canonical + animation). Explicit state machine.
-movement.STATE = { IDLE = 0, WALK = 1, DASH = 2, HUSTLE = 3, JUMP = 4, LAND = 5 }
-movement.STATE_NAMES = { [0] = "idle", [1] = "walk", [2] = "dash", [3] = "hustle", [4] = "jump", [5] = "land" }
+-- G5 adds DOWN / GETUP (minimal knockdown recovery; full combat is G8).
+movement.STATE = { IDLE = 0, WALK = 1, DASH = 2, HUSTLE = 3, JUMP = 4, LAND = 5, DOWN = 6, GETUP = 7 }
+movement.STATE_NAMES = {
+  [0] = "idle", [1] = "walk", [2] = "dash", [3] = "hustle",
+  [4] = "jump", [5] = "land", [6] = "down", [7] = "getup",
+}
 
 -- Base per-axis speeds (px/tick), before the run-rank multiplier.
 -- PROVISIONAL (ESTIMATED): reference-informed to the Kunio feel (walk ~0.75,

@@ -185,6 +185,34 @@ Native acceptance**. "Native acceptance" applies where human/hardware comparison
 - **Automated tests:** full-match replay hash; scoring/goal-detection tests; clock/stoppage
   tests; set-piece placement tests.
 - **Native acceptance:** a human plays a full match (owner).
+- **Implementation note (2026-12-14, Draft PR):** delivered as `g5/playable-match`. Nekketsu
+  (human) vs Korea (CPU), 6-player 2-1-2 rosters; one controlled captain + auto-switch; minimal
+  deterministic AI + keepers + combat; match state machine (kickoff/play/goal/restart/half-time/
+  full-time) with never-stopping clock + provisional stoppage; swept goal-mouth/crossbar scoring
+  (own goals, exactly-once); throw-in/corner/goal-kick; win/lose/draw + PK hook + rematch;
+  three-panel pixel HUD. Canonical v7; 435 headless tests + 8-seed full-match soak. All constants
+  PROVISIONAL (ESTIMATED); nothing VERIFIED. See `PARITY_MATRIX.md` G5 note + `docs/evidence/g5/`.
+  Full AI/keeper/combat remain G6/G7/G8.
+- **F-07 tackling playability addendum (2026-12-15):** owner N4 FAIL remediated within G5 scope
+  (forgiving human slide reach + committed forward slide with active steal window + visible whiff
+  recovery + stable control / attack-building switching; AI and training unchanged; canonical v9;
+  514 headless tests; new `g5-tackling` replay; `docs/evidence/g5/tackling.gif` + `f07-native/`).
+  All new tuning PROVISIONAL (ESTIMATED); nothing VERIFIED. Full combat remains G8.
+- **F-08 / F-08B AI fairness, pace & goal-mouth addendum (2026-12-18):** owner blocking feedback
+  remediated within G5 scope (contextual AI gait + gait governor; `AI_CHASE_RADIUS` enforced;
+  acquisition grace + per-player tackle cooldown + committed recovery; AI never tackles an immune
+  keeper; real-tick keeper hold + safe distribution; AI steals place the ball at the feet; handoff
+  gait normalization for responsive sprint). Training G1–G4 byte-identical; canonical v10; 531
+  headless tests (15 F-08/F-08B regressions); 12-seed soak clean; `docs/evidence/g5/f08-native/`
+  (probe before/after + agent-scripted native session). All new tuning PROVISIONAL (ESTIMATED);
+  nothing VERIFIED. Full tactical AI remains G6; PR #6 stays Draft.
+- **F-08 delta-review addendum (2026-12-18):** independent reviewer reproduced three stale-intent
+  failures (delayed AI tackle bypassing a new carrier's grace; self-knockdown vs a far immune keeper;
+  same-tick re-steal of a human steal). Remediated minimally: committed AI action kind (`p.ai_intent`)
+  revalidated at execution, acquisition grace stamped at the possession transition, stale pass/shot
+  intents cancelled, invalid AI keeper attacks cancel without self-knockdown. F-07 mechanics + F-08
+  tuning unchanged; canonical v11; all 16 replays serialization-only over v10; 537 headless tests
+  (6 delta regressions); 12-seed soak clean. Owner macOS native acceptance outstanding; PR #6 Draft.
 
 ### G6 — Team AI
 - **Scope:** formation templates (2-1-2/1-2-2/2-2-1), positioning, play-zone roaming, pass/shoot
