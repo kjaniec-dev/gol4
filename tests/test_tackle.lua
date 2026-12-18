@@ -388,6 +388,9 @@ local function ai_tackle_setup(ball_dist)
   w.controlled = 1
   w.match.switch_tick = w.tick + 100000
   chaser.pend_a = w.tick - balldata.AB_WINDOW -- fire the AI tackle next tick
+  chaser.ai_intent = md.AI_INTENT.TACKLE -- a genuinely committed tackle intent
+  chaser.ai_tackle = -1000 -- cooldown ready
+  w.ball.settle = w.tick - md.AI_SETTLE_TICKS -- acquisition grace expired
   return w, carrier, chaser
 end
 case("tackle: AI keeps the ball-only 14 px reach (no carrier-distance assist)", function()

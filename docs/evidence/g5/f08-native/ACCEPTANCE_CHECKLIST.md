@@ -7,7 +7,10 @@ native Linux session (`README.md`, `report.txt`) and the headless probe before/a
 gamepad) and tick each item. Controls: D-pad move, double-tap dash, triple-tap hustle,
 Z = A (pass / slide), X = B (shoot / shoulder), Z+X jump/lift, Enter pause.
 
-Baseline for comparison: reviewed HEAD `9aa9b671` (F-07). Candidate: `bb31e00` (F-08/F-08B).
+Baseline for comparison: reviewed HEAD `adca5c1` (F-08/F-08B initial delivery). Candidate: the
+**F-08 delta-review commit** (PR #6 head at delivery — see the delivery note for the exact SHA).
+The delta fixes three reviewer-reproduced stale-intent bugs (delayed AI tackle bypassing a new
+carrier's grace; attacker self-knockdown vs a far immune keeper; same-tick re-steal of a human steal).
 
 ## F-08 — AI fairness, match pace, attack-building
 
@@ -41,6 +44,15 @@ Baseline for comparison: reviewed HEAD `9aa9b671` (F-07). Candidate: `bb31e00` (
 - [ ] **B5 — Goals & boundaries stay correct.** Scoring through the mouth, crossbar, own
   goals, throw-ins / corners / goal kicks all still resolve correctly and exactly once.
 
+## Delta review — stale-intent safety (reviewer-reproduced failures)
+
+- [ ] **D1 — No grace bypass by a delayed tackle.** If you gain the ball just as an opponent
+  commits a tackle, the delayed attempt does not strip you during your acquisition grace.
+- [ ] **D2 — No self-knockdown on a far keeper.** An opponent whose delayed tackle resolves while
+  a keeper holds the ball far away does not knock itself down (and you are not punished nearby).
+- [ ] **D3 — Your steal is not instantly re-stolen in the same tick.** After you win the ball, a
+  second opponent's older pending tackle does not immediately take it back and down you both.
+
 ## Preserved contracts (no regressions)
 
 - [ ] **C1 — G3 movement feel** (walk/dash/hustle, jumps, lane shift) unchanged for the human.
@@ -53,5 +65,5 @@ Baseline for comparison: reviewed HEAD `9aa9b671` (F-07). Candidate: `bb31e00` (
 ## Result
 
 Record: final score / result, any item that FAILs (with a short note + approximate match
-time), and overall PASS/FAIL. **Any FAIL on A1–A6 or B1–B5 blocks G5 merge.** Return the
+time), and overall PASS/FAIL. **Any FAIL on A1–A6, B1–B5 or D1–D3 blocks G5 merge.** Return the
 completed checklist; G6 (full tactical AI) does not start until the owner accepts.

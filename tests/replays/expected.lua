@@ -241,21 +241,59 @@
 -- (slide at 200, window steal at 203, carrier 9 down, control stable on player 1).
 --   g5-tackling:   b73912b1 -> 94082d57
 -- All hashes independently re-verified with exact-integer Python (FNV-1a-add).
+--
+-- G5 F-08 delta review (2026-12-18, independent reviewer CHANGES REQUESTED): the
+-- reviewer reproduced three stale-intent failures with controlled fixtures: (1) a
+-- delayed AI tackle bypassed a NEW carrier's acquisition grace; (2) a delayed AI
+-- tackle self-knockdown the attacker against a far immune keeper; (3) a human steal
+-- was re-stolen by an older AI intent resolving later in the SAME tick. Root cause:
+-- AI tackle eligibility was checked in ai.decide() but not revalidated at action
+-- resolution (AB_WINDOW ticks later), and the acquisition stamp landed only after
+-- all same-tick actions/pickup resolved. Fix: record the committed AI action kind
+-- (p.ai_intent: PASS/TACKLE/SHOOT), revalidate tackle eligibility AT EXECUTION
+-- (current carrier, grace, cooldown, keeper immunity, height, reach), stamp the
+-- acquisition grace at the actual possession transition (human steal + AI steal) so
+-- later same-tick actions see it, cancel stale AI pass/shot intents (no unintended
+-- tackle/shoulder), and cancel invalid AI keeper attacks WITHOUT self-knockdown
+-- (human keeper-immunity contract preserved). F-07 mechanics + F-08 tuning unchanged.
+-- Canonical serialization grew v10 -> v11 (p.ai_intent, future-affecting, inert 0 in
+-- training). ALL SIXTEEN committed replays are SERIALIZATION-ONLY over v10: stripping
+-- p*.ai_intent + reverting the header reproduces each v10 hash EXACTLY (the stale-intent
+-- bugs do not manifest in the committed timelines). Training G1-G4 byte-identical.
+--   g1-smoke:               da7eee3d (v10) -> 8a28cd75 (v11 serialization only)
+--   g1-four-player:         51eac907 (v10) -> 414b81ca (v11 serialization only)
+--   g2-scroll:              7cabb8a1 (v10) -> 47ec56d3 (v11 serialization only)
+--   g3-movement:            ffeac9dc (v10) -> 2249bda6 (v11 serialization only)
+--   g3-jump:                f5c40edd (v10) -> 89723f51 (v11 serialization only)
+--   g4-ball-physics:        fa864906 (v10) -> 9a84c380 (v11 serialization only)
+--   g4-dribbling:           b0209d41 (v10) -> 0752d1ad (v11 serialization only)
+--   g4-possession-transfer: 83bef265 (v10) -> 7a248739 (v11 serialization only)
+--   g4-smoke:               ae01b789 (v10) -> 73f2e567 (v11 serialization only)
+--   g5-kickoff:             3a16cc4a (v10) -> b62ec160 (v11 serialization only)
+--   g5-human-goal:          089feb69 (v10) -> 81984675 (v11 serialization only)
+--   g5-ai-goal:             6a0df312 (v10) -> 6e6fba24 (v11 serialization only)
+--   g5-setpieces:           d719230b (v10) -> 755f607d (v11 serialization only)
+--   g5-fullmatch:           ad7da9ca (v10) -> 3e95bfe2 (v11 serialization only)
+--   g5-tackling:            94082d57 (v10) -> 03919744 (v11 serialization only)
+--   g5-smoke:               089feb69 (v10) -> 81984675 (v11 serialization only)
+-- Six new tests/test_f08.lua delta regressions cover the three reproduced failures,
+-- stale pass/shot intents, and a valid tackle after protection expires.
+-- All hashes independently re-verified with exact-integer Python (FNV-1a-add).
 return {
-  ["g1-smoke"] = "da7eee3d",
-  ["g1-four-player"] = "51eac907",
-  ["g2-scroll"] = "7cabb8a1",
-  ["g3-movement"] = "ffeac9dc",
-  ["g3-jump"] = "f5c40edd",
-  ["g4-ball-physics"] = "fa864906",
-  ["g4-dribbling"] = "b0209d41",
-  ["g4-possession-transfer"] = "83bef265",
-  ["g4-smoke"] = "ae01b789",
-  ["g5-kickoff"] = "3a16cc4a",
-  ["g5-human-goal"] = "089feb69",
-  ["g5-ai-goal"] = "6a0df312",
-  ["g5-setpieces"] = "d719230b",
-  ["g5-fullmatch"] = "ad7da9ca",
-  ["g5-smoke"] = "089feb69",
-  ["g5-tackling"] = "94082d57",
+  ["g1-smoke"] = "8a28cd75",
+  ["g1-four-player"] = "414b81ca",
+  ["g2-scroll"] = "47ec56d3",
+  ["g3-movement"] = "2249bda6",
+  ["g3-jump"] = "89723f51",
+  ["g4-ball-physics"] = "9a84c380",
+  ["g4-dribbling"] = "0752d1ad",
+  ["g4-possession-transfer"] = "7a248739",
+  ["g4-smoke"] = "73f2e567",
+  ["g5-kickoff"] = "b62ec160",
+  ["g5-human-goal"] = "81984675",
+  ["g5-ai-goal"] = "6e6fba24",
+  ["g5-setpieces"] = "755f607d",
+  ["g5-fullmatch"] = "3e95bfe2",
+  ["g5-smoke"] = "81984675",
+  ["g5-tackling"] = "03919744",
 }

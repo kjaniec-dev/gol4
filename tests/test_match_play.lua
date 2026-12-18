@@ -400,7 +400,8 @@ case("canonical: match fields are hashed", function()
   T.neq(state.hash(w3), h2, "controlled must be canonical")
 end)
 case("canonical: AI/combat player fields are hashed", function()
-  for _, f in ipairs({ "team", "ai_mask", "ai_tx", "down_timer", "getup_timer", "is_gk" }) do
+  for _, f in ipairs({ "team", "ai_mask", "ai_tx", "down_timer", "getup_timer", "is_gk",
+      "ai_tackle", "ai_gait", "ai_intent" }) do
     local w = new_match(1)
     local h0 = state.hash(w)
     local v = w.players[7][f]

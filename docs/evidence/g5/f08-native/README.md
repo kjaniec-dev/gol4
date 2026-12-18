@@ -52,6 +52,39 @@ before/after measurements, and a focused **native LÖVE 11.5 runtime** acceptanc
 
 Canonical serialization **v9 → v10** (`p.ai_tackle`, `p.ai_gait`, `ball.settle`).
 
+## Delta review (independent reviewer CHANGES REQUESTED → remediated)
+
+The reviewer reproduced three stale-intent failures with controlled Lua fixtures on the initial
+F-08 delivery (`adca5c1`):
+
+1. A delayed AI tackle (committed at tick 62, resolved at 65) stole from a human teammate who had
+   acquired at tick 62 — bypassing the 24-tick acquisition grace.
+2. The same pending tackle, with a goalkeeper acquiring 111 px away, knocked the AI attacker down
+   (`down_timer=60`) despite being nowhere near the keeper.
+3. A human steal was re-stolen by an older AI intent resolving later in the **same tick**; final
+   owner was the second AI, with both the human and the original carrier knocked down.
+
+**Root cause:** AI tackle eligibility was checked in `ai.decide()` but not revalidated at action
+resolution (`AB_WINDOW` ticks later), and the acquisition stamp was updated only after all same-tick
+actions/pickup resolved.
+
+**Minimal correction (F-07 mechanics + F-08 tuning preserved; no rebalance):**
+- Record the committed AI action kind (`p.ai_intent` = PASS/TACKLE/SHOOT).
+- Revalidate AI tackle eligibility **at execution**: current carrier, acquisition grace, cooldown,
+  keeper immunity, height and reach.
+- Stamp the acquisition grace at the actual possession transition (human steal + AI steal), before
+  subsequent same-tick actions execute.
+- Cancel stale AI pass/shot intents (no unintended tackle / shoulder attack).
+- Cancel invalid AI keeper attacks **without** self-knockdown (human keeper-immunity contract kept).
+
+Canonical **v10→v11** (`p.ai_intent`). All 16 committed replays are serialization-only over v10
+(the bugs do not manifest in the committed timelines). Six new `tests/test_f08.lua` delta regressions
+cover the three failures, stale pass/shot intents, and a valid tackle after protection expires.
+Probe metrics are unchanged (see `probe_candidate.txt`, regenerated on the final code): team-2 AI
+dash+hustle 13.9%, chase-radius violations 0, AI tackle attempts 36, first AI tackle after human gain
+min ~24 t, keeper hold 0.63 s, immune-keeper tackles 0. The native session below was re-captured on
+the final code (identical result — the autopilot timeline does not trigger the stale-intent bugs).
+
 ## Before / after (identical seeds 1–6, identical reproducible input policies)
 
 Measured by `tools/f08_probe.lua` (see `probe_baseline.txt` / `probe_candidate.txt`).

@@ -1,8 +1,8 @@
 === F-08 probe (seeds: 1,2,3,4,5,6) ===
 
 -- Part 1: AI gait census (idle human, 3600 live ticks/seed) --
-team1 AI: idle=7.7% walk=89.9% dash=2.4% hustle=0.0% | mean_speed=0.775 px/tick | dash+2.4%
-team2 AI: idle=6.8% walk=79.4% dash=13.8% hustle=0.0% | mean_speed=0.878 px/tick | dash+13.8%
+team1 AI: idle=7.9% walk=89.8% dash=2.3% hustle=0.0% | mean_speed=0.775 px/tick | dash+2.3%
+team2 AI: idle=6.6% walk=79.4% dash=13.9% hustle=0.0% | mean_speed=0.883 px/tick | dash+13.9%
 AI chaser dash ticks from BEYOND AI_CHASE_RADIUS (200px): 0
 
 -- Part 2: active-human playability (autopilot, up to full match) --
@@ -22,94 +22,94 @@ human spell END cause: direct steal=296 | own kick/loose=1178 (attack) | DIRECT 
 ticks from human acquisition to FIRST AI tackle attempt: n=36 mean=58.3 min=20 (grace=24)
 
 -- Part 3: F-08B goal-mouth (idle human) --
-seed=1 keeper episodes=25 max_hold=99 ticks (1.65s)
-seed=2 keeper episodes=27 max_hold=99 ticks (1.65s)
+seed=1 keeper episodes=16 max_hold=99 ticks (1.65s)
+seed=2 keeper episodes=18 max_hold=63 ticks (1.05s)
 seed=3 keeper episodes=29 max_hold=99 ticks (1.65s)
-seed=4 keeper episodes=31 max_hold=99 ticks (1.65s)
+seed=4 keeper episodes=37 max_hold=99 ticks (1.65s)
 seed=5 keeper episodes=30 max_hold=99 ticks (1.65s)
 seed=6 keeper episodes=6 max_hold=63 ticks (1.05s)
-keeper hold: n=148 mean=39.0 ticks (0.65s) max=99 ticks (1.65s) [intended 45 ticks = 0.75s]
+keeper hold: n=136 mean=37.9 ticks (0.63s) max=99 ticks (1.65s) [intended 45 ticks = 0.75s]
 AI tackle attempts on immune keeper=0 | attacker knockdowns near keeper=0
 
 -- per-tick diagnostic trace (longest keeper episode, seed-agnostic) --
-  t=864 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=865 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=866 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=867 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=868 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=869 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=870 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=871 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=872 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=873 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=874 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=875 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=876 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=877 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=878 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=879 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=880 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=881 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=882 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=883 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=884 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=885 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=886 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=887 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=888 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=889 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=890 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=891 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=892 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=893 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=894 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=895 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=896 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=897 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=898 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=899 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=900 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=901 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=902 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=903 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=904 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=905 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=906 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=907 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=908 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=909 ball=(52,112,z0) owner=6 state=2 gk_hold=0
-  t=910 ball=(50,112,z0) owner=6 state=2 gk_hold=910
-  t=911 ball=(49,112,z0) owner=6 state=2 gk_hold=910
-  t=912 ball=(47,112,z0) owner=6 state=2 gk_hold=910
-  t=913 ball=(46,112,z0) owner=6 state=2 gk_hold=910
-  t=914 ball=(44,112,z0) owner=6 state=2 gk_hold=910
-  t=915 ball=(43,112,z0) owner=6 state=2 gk_hold=910
-  t=916 ball=(42,112,z0) owner=6 state=2 gk_hold=910
-  t=917 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=918 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=919 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=920 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=921 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=922 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=923 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=924 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=925 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=926 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=927 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=928 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=929 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=930 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=931 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=932 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=933 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=934 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=935 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=936 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=937 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=938 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=939 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=940 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=941 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=942 ball=(40,112,z0) owner=6 state=2 gk_hold=910
-  t=943 ball=(40,112,z0) owner=6 state=2 gk_hold=910
+  t=1936 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1937 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1938 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1939 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1940 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1941 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1942 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1943 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1944 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1945 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1946 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1947 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1948 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1949 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1950 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1951 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1952 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1953 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1954 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1955 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1956 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1957 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1958 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1959 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1960 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1961 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1962 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1963 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1964 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1965 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1966 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1967 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1968 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1969 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1970 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1971 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1972 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1973 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1974 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1975 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1976 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1977 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1978 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1979 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1980 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1981 ball=(52,112,z0) owner=6 state=2 gk_hold=0
+  t=1982 ball=(50,112,z0) owner=6 state=2 gk_hold=1982
+  t=1983 ball=(49,112,z0) owner=6 state=2 gk_hold=1982
+  t=1984 ball=(47,112,z0) owner=6 state=2 gk_hold=1982
+  t=1985 ball=(46,112,z0) owner=6 state=2 gk_hold=1982
+  t=1986 ball=(44,112,z0) owner=6 state=2 gk_hold=1982
+  t=1987 ball=(43,112,z0) owner=6 state=2 gk_hold=1982
+  t=1988 ball=(42,112,z0) owner=6 state=2 gk_hold=1982
+  t=1989 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=1990 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=1991 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=1992 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=1993 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=1994 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=1995 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=1996 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=1997 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=1998 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=1999 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2000 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2001 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2002 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2003 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2004 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2005 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2006 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2007 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2008 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2009 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2010 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2011 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2012 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2013 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2014 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
+  t=2015 ball=(40,112,z0) owner=6 state=2 gk_hold=1982
   ... (19 more ticks)

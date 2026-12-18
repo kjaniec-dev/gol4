@@ -129,8 +129,10 @@ local function gk_decide(world, p)
       if mate then
         set_target(p, mate.x, mate.y)
         p.ai_action = input.BIT.a
+        p.ai_intent = md.AI_INTENT.PASS
       else
         p.ai_action = input.BIT.b
+        p.ai_intent = md.AI_INTENT.SHOOT
       end
       -- Do NOT reset ai_hold here: if the action gate eats this release (e.g. the
       -- keeper is still in kick recovery from a re-caught ball), the next decision
@@ -165,6 +167,7 @@ local function carrier_decide(world, p)
   if d2goal <= ballmod.radius2(md.AI_SHOOT_RANGE) then
     set_target(p, gx, gy)
     p.ai_action = input.BIT.b
+    p.ai_intent = md.AI_INTENT.SHOOT
     return
   end
   if opp and opp_d2 <= ballmod.radius2(md.AI_PASS_PRESSURE) then
@@ -172,6 +175,7 @@ local function carrier_decide(world, p)
     if mate then
       set_target(p, mate.x, mate.y)
       p.ai_action = input.BIT.a
+      p.ai_intent = md.AI_INTENT.PASS
       return
     end
   end
@@ -229,6 +233,7 @@ local function decide(world, p)
         and (world.tick - p.ai_tackle) >= md.AI_TACKLE_COOLDOWN
         and d2 <= ballmod.radius2(md.AI_TACKLE_RANGE) then
       p.ai_action = input.BIT.a
+      p.ai_intent = md.AI_INTENT.TACKLE
     end
   else
     p.ai_gait = movement.GAIT_WALK
@@ -251,6 +256,7 @@ function ai.update(world)
         if decide_tick then
           p.ai_decide = world.tick
           p.ai_action = 0
+          p.ai_intent = md.AI_INTENT.NONE
           decide(world, p)
         end
         -- F-08 gait governor: an AI entity never keeps a gait higher than its

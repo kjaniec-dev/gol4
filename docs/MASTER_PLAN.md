@@ -206,6 +206,13 @@ Native acceptance**. "Native acceptance" applies where human/hardware comparison
   headless tests (15 F-08/F-08B regressions); 12-seed soak clean; `docs/evidence/g5/f08-native/`
   (probe before/after + agent-scripted native session). All new tuning PROVISIONAL (ESTIMATED);
   nothing VERIFIED. Full tactical AI remains G6; PR #6 stays Draft.
+- **F-08 delta-review addendum (2026-12-18):** independent reviewer reproduced three stale-intent
+  failures (delayed AI tackle bypassing a new carrier's grace; self-knockdown vs a far immune keeper;
+  same-tick re-steal of a human steal). Remediated minimally: committed AI action kind (`p.ai_intent`)
+  revalidated at execution, acquisition grace stamped at the possession transition, stale pass/shot
+  intents cancelled, invalid AI keeper attacks cancel without self-knockdown. F-07 mechanics + F-08
+  tuning unchanged; canonical v11; all 16 replays serialization-only over v10; 537 headless tests
+  (6 delta regressions); 12-seed soak clean. Owner macOS native acceptance outstanding; PR #6 Draft.
 
 ### G6 — Team AI
 - **Scope:** formation templates (2-1-2/1-2-2/2-2-1), positioning, play-zone roaming, pass/shoot

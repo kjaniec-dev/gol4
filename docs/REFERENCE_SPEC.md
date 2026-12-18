@@ -803,3 +803,18 @@ hashes agree. Before/after: team-2 AI dash+hustle 70.0%→13.8%, AI tackle attem
 6.94 s→0.65 s, AI tackles on immune keeper 2278→0. Evidence: `docs/evidence/g5/f08-native/` (probe
 before/after + agent-scripted native session; owner macOS native acceptance outstanding). **No parity
 claimed; nothing VERIFIED.** Full tactical AI remains G6; PR #6 stays Draft.
+
+**G5 F-08 delta review (2026-12-18):** an independent reviewer reproduced three stale-intent failures
+with controlled fixtures (delayed AI tackle bypassing a new carrier's acquisition grace; attacker
+self-knockdown against a far immune keeper; same-tick re-steal of a human steal by an older AI intent).
+Root cause: AI tackle eligibility was checked at decision time but not revalidated at action resolution
+(`AB_WINDOW` ticks later), and the acquisition stamp landed after same-tick actions. Minimal correction:
+record the committed AI action kind (`p.ai_intent`) and revalidate tackle eligibility at execution
+(carrier, grace, cooldown, keeper immunity, height, reach); stamp acquisition at the possession
+transition; cancel stale AI pass/shot intents; cancel invalid AI keeper attacks without self-knockdown
+(human immunity preserved). These remain reference-informed playability rules within the DOCUMENTED
+character (S4/S6/S9), NOT measured parity; original AI reaction/decision timing is UNKNOWN (G6). F-07
+mechanics + F-08 tuning unchanged; training G1–G4 byte-identical. Canonical **v10→v11** (`p.ai_intent`);
+all 16 committed replays serialization-only over v10 (Python-verified). **537 headless tests** (6 delta
+regressions); 12-seed soak clean; probe metrics unchanged. Evidence refreshed in
+`docs/evidence/g5/f08-native/`. **No parity claimed; nothing VERIFIED.** PR #6 stays Draft.

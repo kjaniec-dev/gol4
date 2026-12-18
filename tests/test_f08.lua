@@ -210,6 +210,8 @@ case("f08: an AI steal lands the ball at the stealer's feet (no pop-loose)", fun
   w.controlled = 1
   w.match.switch_tick = w.tick + 100000
   stealer.pend_a = w.tick - balldata.AB_WINDOW -- fire the AI tackle next tick
+  stealer.ai_intent = md.AI_INTENT.TACKLE -- a genuinely committed tackle intent
+  stealer.ai_tackle = -1000
   sim.step(w, { 0 })
   T.eq(w.ball.owner, 7, "AI steal transferred the ball")
   local d = math.sqrt(ballmod.dist2(w.ball.x, w.ball.y, stealer.x, stealer.y)) / fx.SCALE
@@ -330,6 +332,7 @@ case("f08: training mode keeps AI fairness fields inert (G1-G4 untouched)", func
   for _, p in ipairs(w.players) do
     T.eq(p.ai_tackle, -1000, "no AI tackle stamp in training")
     T.eq(p.ai_gait, 0, "no AI role gait in training")
+    T.eq(p.ai_intent, 0, "no AI action intent in training")
   end
   T.eq(w.ball.settle, -1000, "no acquisition grace in training")
 end)
@@ -347,6 +350,147 @@ case("f08: identical seed + inputs reproduce the same canonical hash", function(
     return require("src.sim.state").hash(w)
   end
   T.eq(run(), run(), "F-08 AI is deterministic")
+end)
+
+-- --- F-08 delta review: revalidate AI tackle eligibility at execution ----------
+-- Freeze every player except the listed ids.
+local function solo(w, ids)
+  for _, p in ipairs(w.players) do
+    local keep = false
+    for _, id in ipairs(ids) do if p.id == id then keep = true end end
+    if not keep then place(p, 60, 200); freeze(w, p) end
+  end
+end
+
+local function commit_tackle(w, p)
+  p.pend_a = w.tick -- resolves AB_WINDOW ticks later
+  p.ai_intent = md.AI_INTENT.TACKLE
+  p.ai_tackle = -1000
+end
+
+case("f08 delta: stale AI tackle revalidates the acquisition grace (no bypass)", function()
+  local w = live_match(1)
+  solo(w, { 1, 2, 7 })
+  place(w.players[1], 200, 112); w.players[1].face = 4
+  place(w.players[7], 205, 112)
+  place(w.players[2], 200, 112); w.players[2].face = 4
+  ballmod.give(w.ball, 1)
+  w.ball.x, w.ball.y = fx.from_int(194), fx.from_int(112)
+  w.ball.px, w.ball.py = w.ball.x, w.ball.y
+  w.controlled = 1; w.match.switch_tick = w.tick + 100000
+  w.ball.settle = w.tick - 100
+  commit_tackle(w, w.players[7]) -- valid intent vs the ORIGINAL carrier
+  sim.step(w, { 0 })
+  -- human teammate 2 acquires before the delayed intent resolves
+  ballmod.give(w.ball, 2)
+  w.ball.x, w.ball.y = fx.from_int(194), fx.from_int(112)
+  w.ball.px, w.ball.py = w.ball.x, w.ball.y
+  w.ball.settle = w.tick
+  sim.step(w, { 0 }); sim.step(w, { 0 }) -- intent resolves here
+  T.eq(w.ball.owner, 2, "acquisition grace blocks the stale tackle")
+  T.eq(w.players[2].down_timer, 0, "new carrier is not knocked down")
+end)
+
+case("f08 delta: stale AI tackle cancels vs an immune keeper without self-knockdown", function()
+  local w = live_match(1)
+  solo(w, { 1, 6, 7 })
+  place(w.players[1], 200, 112)
+  place(w.players[7], 205, 112)
+  ballmod.give(w.ball, 1)
+  w.ball.x, w.ball.y = fx.from_int(194), fx.from_int(112)
+  w.ball.px, w.ball.py = w.ball.x, w.ball.y
+  w.controlled = 1; w.match.switch_tick = w.tick + 100000
+  w.ball.settle = w.tick - 100
+  commit_tackle(w, w.players[7])
+  sim.step(w, { 0 })
+  -- the keeper acquires far away (nowhere near the attacker)
+  place(w.players[6], 316, 112)
+  ballmod.give(w.ball, 6)
+  w.ball.x, w.ball.y = w.players[6].x, w.players[6].y
+  w.ball.px, w.ball.py = w.ball.x, w.ball.y
+  w.ball.settle = w.tick
+  sim.step(w, { 0 }); sim.step(w, { 0 })
+  T.eq(w.ball.owner, 6, "keeper keeps the ball")
+  T.eq(w.players[7].down_timer, 0, "AI does not knock itself down on a far immune keeper")
+end)
+
+case("f08 delta: a human steal is not re-stolen by a same-tick stale AI intent", function()
+  local w = live_match(1)
+  solo(w, { 1, 7, 8 })
+  place(w.players[7], 200, 112); w.players[7].face = 4 -- AI carrier
+  place(w.players[1], 197, 112); w.players[1].face = 0 -- human tackler
+  place(w.players[8], 191, 112) -- second AI with an older pending intent
+  ballmod.give(w.ball, 7)
+  w.ball.x, w.ball.y = fx.from_int(194), fx.from_int(112)
+  w.ball.px, w.ball.py = w.ball.x, w.ball.y
+  w.controlled = 1; w.match.switch_tick = w.tick + 100000
+  w.ball.settle = w.tick - 100
+  commit_tackle(w, w.players[8])
+  w.players[8].pend_a = w.tick - 1
+  w.players[1].pend_a = w.tick - 1 -- human A resolves the same tick (id 1 before 8)
+  sim.step(w, { 0 }); sim.step(w, { 0 }); sim.step(w, { 0 })
+  T.eq(w.ball.owner, 1, "human keeps the steal (no same-tick re-steal)")
+  T.eq(w.players[1].down_timer, 0, "human is not knocked down by the stale intent")
+  T.ok(w.players[7].down_timer > 0, "original carrier knocked down")
+end)
+
+case("f08 delta: a stale AI pass intent does not become a tackle", function()
+  local w = live_match(1)
+  solo(w, { 1, 7 })
+  place(w.players[7], 200, 112); w.players[7].face = 4
+  ballmod.give(w.ball, 7)
+  w.ball.x, w.ball.y = w.players[7].x, w.players[7].y
+  w.ball.px, w.ball.py = w.ball.x, w.ball.y
+  w.controlled = 1; w.match.switch_tick = w.tick + 100000
+  w.players[7].pend_a = w.tick
+  w.players[7].ai_intent = md.AI_INTENT.PASS -- intended a pass while owning
+  sim.step(w, { 0 })
+  ballmod.give(w.ball, 1) -- possession changed to the opponent before resolution
+  w.ball.x, w.ball.y = w.players[1].x, w.players[1].y
+  w.ball.px, w.ball.py = w.ball.x, w.ball.y
+  w.ball.settle = w.tick - 100 -- grace expired: only the intent gate prevents a tackle
+  sim.step(w, { 0 }); sim.step(w, { 0 })
+  T.eq(w.ball.owner, 1, "stale pass did not become an unintended tackle")
+end)
+
+case("f08 delta: a stale AI shot intent does not become a shoulder attack", function()
+  local w = live_match(1)
+  solo(w, { 1, 7 })
+  place(w.players[7], 200, 112)
+  place(w.players[1], 203, 112) -- within shoulder reach once it owns the ball
+  ballmod.give(w.ball, 7)
+  w.ball.x, w.ball.y = w.players[7].x, w.players[7].y
+  w.ball.px, w.ball.py = w.ball.x, w.ball.y
+  w.controlled = 1; w.match.switch_tick = w.tick + 100000
+  w.players[7].pend_b = w.tick
+  w.players[7].ai_intent = md.AI_INTENT.SHOOT -- intended a shot while owning
+  sim.step(w, { 0 })
+  ballmod.give(w.ball, 1)
+  w.ball.x, w.ball.y = fx.from_int(203), fx.from_int(112)
+  w.ball.px, w.ball.py = w.ball.x, w.ball.y
+  w.ball.settle = w.tick - 100
+  sim.step(w, { 0 }); sim.step(w, { 0 })
+  T.eq(w.ball.owner, 1, "stale shot did not dispossess the new carrier")
+  T.eq(w.players[1].down_timer, 0, "no shoulder knockdown from a stale shot")
+  T.eq(w.players[7].down_timer, 0, "AI does not knock itself down")
+end)
+
+case("f08 delta: a valid AI tackle still connects after protection expires", function()
+  local w = live_match(1)
+  solo(w, { 1, 7 })
+  place(w.players[1], 200, 112); w.players[1].face = 4
+  place(w.players[7], 205, 112)
+  ballmod.give(w.ball, 1)
+  w.ball.x, w.ball.y = fx.from_int(194), fx.from_int(112)
+  w.ball.px, w.ball.py = w.ball.x, w.ball.y
+  w.controlled = 1; w.match.switch_tick = w.tick + 100000
+  w.ball.settle = w.tick - md.AI_SETTLE_TICKS -- grace expired
+  commit_tackle(w, w.players[7])
+  sim.step(w, { 0 }); sim.step(w, { 0 }); sim.step(w, { 0 })
+  T.eq(w.ball.owner, 7, "valid tackle connects once the grace expires")
+  T.ok(w.players[1].down_timer > 0, "carrier knocked down")
+  local d = math.sqrt(ballmod.dist2(w.ball.x, w.ball.y, w.players[7].x, w.players[7].y)) / fx.SCALE
+  T.ok(d <= balldata.CONTROL_RADIUS, "ball placed at the stealer's feet")
 end)
 
 return cases

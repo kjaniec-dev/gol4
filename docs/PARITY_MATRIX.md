@@ -105,7 +105,7 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 
 | ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
 |---|---|---|---|---|---|---|
-| CB-01 | Slide tackle steals ball | S4,S9 | DOCUMENTED | High | G8 (min G4) | Provisional (G4 minimal direct-transfer steal; G5 adds victim knockdown + keeper immunity; G5 F-07 adds forgiving human reach (ball OR carrier) + committed forward slide with active steal window, whiff recovery + anti-spam; G5 F-08: AI keeps the G4 ball-only 14 px instant reach but every attempt is committed (cooldown + recovery, hit or miss) and a successful AI steal places the ball at the stealer's feet (no pop-loose); AI never tackles an immune keeper; full combat G8) |
+| CB-01 | Slide tackle steals ball | S4,S9 | DOCUMENTED | High | G8 (min G4) | Provisional (G4 minimal direct-transfer steal; G5 adds victim knockdown + keeper immunity; G5 F-07 adds forgiving human reach (ball OR carrier) + committed forward slide with active steal window, whiff recovery + anti-spam; G5 F-08: AI keeps the G4 ball-only 14 px instant reach but every attempt is committed (cooldown + recovery, hit or miss) and a successful AI steal places the ball at the stealer's feet (no pop-loose); AI never tackles an immune keeper; F-08 delta: AI tackle revalidated at execution (no stale-intent grace bypass / far-keeper self-knockdown / same-tick re-steal), invalid AI keeper attacks cancel without self-knockdown; full combat G8) |
 | CB-02 | Shoulder/elbow tackle; strength decides | S4,S2 | DOCUMENTED | High | G8 | Not started |
 | CB-03 | Drop kick (Jump+A) | S4 | DOCUMENTED | Medium | G8 | Not started |
 | CB-04 | Knockdown/stun + recovery (few seconds) | S7,S4 | DOCUMENTED | Medium | G8 | Provisional (G5: minimal down + get-up crouch recovery; stun/strength model G8) |
@@ -144,7 +144,7 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 
 | ID | Feature | Evidence | Class | Conf. | Milestone | Verification |
 |---|---|---|---|---|---|---|
-| AI-01 | Control one captain; others AI | S6,S17 | DOCUMENTED | High | G6 | Provisional (G5: one controlled captain + auto-switch; minimal AI for the rest; G5 F-07: control stable during tackle attempts (pending-intent / mid-slide suppression, no ghost intents on handoff), drive stickiness + shot follow-through for attack building; G5 F-08: contextual AI gait (support/keeper walk, chaser-within-AI_CHASE_RADIUS/carrier dash) + gait governor (no permanent sprint / no inherited higher gait), AI_CHASE_RADIUS enforced, acquisition grace + per-player tackle cooldown + committed recovery, never tackle immune keeper, handoff gait normalization; full tactical AI G6) |
+| AI-01 | Control one captain; others AI | S6,S17 | DOCUMENTED | High | G6 | Provisional (G5: one controlled captain + auto-switch; minimal AI for the rest; G5 F-07: control stable during tackle attempts (pending-intent / mid-slide suppression, no ghost intents on handoff), drive stickiness + shot follow-through for attack building; G5 F-08: contextual AI gait (support/keeper walk, chaser-within-AI_CHASE_RADIUS/carrier dash) + gait governor (no permanent sprint / no inherited higher gait), AI_CHASE_RADIUS enforced, acquisition grace + per-player tackle cooldown + committed recovery, never tackle immune keeper, handoff gait normalization; F-08 delta: committed AI action kind revalidated at execution (grace/cooldown/immunity/reach), acquisition stamped at the transition, stale pass/shot intents cancelled; full tactical AI G6) |
 | AI-02 | Formations 2-1-2 / 1-2-2 / 2-2-1 | S1,S2,S16 | DOCUMENTED | High | G6,G14 | Provisional (G5: 2-1-2 initial placement for both rosters; full formation/roaming system G6; conflict #1 resolved provisionally) |
 | AI-03 | Free position reassignment + suitability face | S4,S7 | DOCUMENTED | Medium | G14 | Not started |
 | AI-04 | Strategy options (offense/defense/keeper) | S1,S4,S5 | DOCUMENTED | Medium | G6,G14 | Not started |
@@ -523,3 +523,23 @@ ticks, keeper hold 6.94 s→0.65 s, AI tackles on immune keeper 2278→0, human 
 Evidence: `docs/evidence/g5/f08-native/` (probe before/after + focused native session through the real
 interactive scene: 133 steals / 239 sprints / 85 passes / 24 receptions / 128 shots, FULLTIME 23–1;
 agent-scripted, owner macOS native acceptance outstanding). Full tactical AI remains G6; PR #6 stays Draft.
+
+**G5 F-08 delta review (2026-12-18, independent reviewer CHANGES REQUESTED → remediated):** the reviewer
+reproduced three stale-intent failures with controlled Lua fixtures: (1) a delayed AI tackle bypassed a
+NEW carrier's acquisition grace; (2) a delayed AI tackle knocked the attacker down against a far immune
+keeper; (3) a human steal was re-stolen by an older AI intent resolving later in the SAME tick (both the
+human and the original carrier downed). Root cause: AI tackle eligibility was checked in `ai.decide()`
+but not revalidated at action resolution (`AB_WINDOW` ticks later), and the acquisition stamp landed only
+after all same-tick actions/pickup resolved. Minimal correction (F-07 mechanics + F-08 tuning unchanged,
+no rebalance): record the committed AI action kind (`p.ai_intent` = PASS/TACKLE/SHOOT); revalidate tackle
+eligibility AT EXECUTION (current carrier, acquisition grace, cooldown, keeper immunity, height, reach);
+stamp the acquisition grace at the actual possession transition (human steal + AI steal) so later
+same-tick actions see it; cancel stale AI pass/shot intents (no unintended tackle/shoulder); cancel
+invalid AI keeper attacks WITHOUT self-knockdown (human keeper-immunity contract preserved). Canonical
+**v10→v11** (`p.ai_intent`, future-affecting, inert 0 in training). **All 16 committed replays are
+serialization-only over v10** (stripping `p*.ai_intent` reproduces each v10 hash exactly; Python-verified)
+— the stale-intent bugs do not manifest in the committed timelines. **537 headless tests** (6 new delta
+regressions covering the three failures, stale pass/shot, and a valid tackle after protection expires);
+12-seed soak clean; probe metrics unchanged (team-2 AI dash+hustle 13.9%, AI tackle attempts 36, first AI
+tackle after human gain min ~24 t, keeper hold 0.63 s, immune-keeper tackles 0). Evidence refreshed in
+`docs/evidence/g5/f08-native/`. Owner macOS native acceptance outstanding; PR #6 stays Draft.

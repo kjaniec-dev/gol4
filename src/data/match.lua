@@ -121,6 +121,13 @@ match.AI_SETTLE_TICKS = 24
 match.AI_TACKLE_COOLDOWN = 30
 match.AI_TACKLE_RECOVER = 10
 
+-- F-08 delta review: an AI button intent is committed up to AB_WINDOW ticks before
+-- it resolves, and possession can change in between. Record WHAT the AI intended so
+-- resolution can revalidate it (a stale pass/shot must not become a tackle/shoulder,
+-- and a stale tackle must re-check grace / cooldown / immunity / reach at execution).
+-- Internal action codes (canonical via p.ai_intent; inert 0 in training).
+match.AI_INTENT = { NONE = 0, PASS = 1, TACKLE = 2, SHOOT = 3 }
+
 -- Minimal goalkeeper (G5 placeholder; full keeper mechanics are G7).
 -- PROVISIONAL (ESTIMATED). Only the keeper catches (DOCUMENTED S4).
 match.GK_LINE_OFF = 12       -- px: keeper rests this far in front of the goal line

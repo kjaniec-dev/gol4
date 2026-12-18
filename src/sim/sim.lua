@@ -80,6 +80,7 @@ local function base_fields(id, x, y, rank)
     -- F-08 canonical AI fairness fields (inert in training: no AI runs there).
     ai_tackle = -1000, -- tick of this AI player's last tackle attempt (cooldown)
     ai_gait = movement.GAIT_IDLE, -- desired gait tier for the current AI role
+    ai_intent = 0, -- F-08 delta: committed AI action kind (revalidated at resolution)
     down_timer = 0, getup_timer = 0,
     slide_timer = 0, -- F-07 active human slide window (match only; inert in training)
   }
@@ -342,6 +343,8 @@ local function apply_human_contact(world, p, hit)
     ballmod.give(b, p.id)
     ballmod.place_at_feet(b, p) -- the steal lands the ball at the tackler's feet
     b.z, b.vz = 0, 0
+    b.settle = world.tick -- F-08 delta: stamp at the transition so later same-tick
+    -- AI actions see the fresh acquisition grace (no same-tick re-steal of a steal).
     knockdown(world, carrier)
     p.action, p.action_timer = balldata.ACTION.SLIDE, md.SLIDE_RECOVER
     p.vx, p.vy = 0, 0
@@ -388,29 +391,37 @@ local function do_pass(world, p, fdx, fdy, tick)
           end
         end
       elseif world.match then
-        -- F-08 AI tackle attempt (match only). Keeps the G4 ball-only 14 px reach
-        -- and instant check (no carrier-distance assist, no committed lunge), but
-        -- every attempt is now COMMITTED: it stamps the cooldown and costs a
-        -- visible recovery whether it connects or whiffs (fair anti-spam). A
-        -- successful steal lands the ball at the stealer's feet (F-08B: no
-        -- control-radius pop-loose / possession ping-pong). The decide() gate
-        -- (settle grace / cooldown / never tackle an immune keeper) is what keeps
-        -- pressure fair; this is the resolution contract. Training is untouched.
-        p.ai_tackle = tick
-        if carrier.is_gk then
-          -- keeper immune to direct attacks (DOCUMENTED S4): attacker down.
-          knockdown(world, p)
-          p.action, p.action_timer = balldata.ACTION.SLIDE, balldata.SLIDE_TICKS
-        elseif carrier.z == 0 and carrier.vz == 0
-            and b.z <= balldata.PICKUP_MAX_Z
-            and ballmod.dist2(b.x, b.y, p.x, p.y) <= balldata.radius2(balldata.TACKLE_RANGE) then
-          ballmod.give(b, p.id)
-          ballmod.place_at_feet(b, p)
-          b.z, b.vz = 0, 0
-          p.action, p.action_timer = balldata.ACTION.SLIDE, md.AI_TACKLE_RECOVER
-          knockdown(world, carrier)
-        else
-          p.action, p.action_timer = balldata.ACTION.SLIDE, md.AI_TACKLE_RECOVER
+        -- F-08 AI tackle (match only), revalidated AT EXECUTION (delta review).
+        -- The intent was committed up to AB_WINDOW ticks ago; possession may have
+        -- changed since, so a stale intent must not bypass the acquisition grace /
+        -- cooldown, tackle an immune keeper, or hit a carrier now out of reach /
+        -- airborne. Only a committed TACKLE intent may steal (a stale PASS intent
+        -- whose owner changed does nothing here -- no unintended tackle). Keeps the
+        -- G4 ball-only 14 px reach + instant check (no lunge). A successful steal
+        -- lands the ball at the stealer's feet and stamps the acquisition grace at
+        -- the transition (so later same-tick actions see it). Training is untouched.
+        if p.ai_intent == md.AI_INTENT.TACKLE then
+          local valid = not carrier.is_gk
+              and (tick - b.settle) >= md.AI_SETTLE_TICKS
+              and (tick - p.ai_tackle) >= md.AI_TACKLE_COOLDOWN
+              and carrier.z == 0 and carrier.vz == 0
+              and b.z <= balldata.PICKUP_MAX_Z
+              and ballmod.dist2(b.x, b.y, p.x, p.y) <= balldata.radius2(balldata.TACKLE_RANGE)
+          p.ai_tackle = tick -- stamp the attempt AFTER evaluating the cooldown
+          if valid then
+            ballmod.give(b, p.id)
+            ballmod.place_at_feet(b, p)
+            b.z, b.vz = 0, 0
+            b.settle = tick -- stamp at the actual transition (same-tick ordering)
+            p.action, p.action_timer = balldata.ACTION.SLIDE, md.AI_TACKLE_RECOVER
+            knockdown(world, carrier)
+          else
+            -- Stale / invalid attempt: cancel cleanly. An AI never knocks itself
+            -- down attacking an immune keeper (the human immunity contract is
+            -- separate, in apply_human_contact). A whiff still costs the committed
+            -- recovery (fair anti-spam), but no ball and no knockdown.
+            p.action, p.action_timer = balldata.ACTION.SLIDE, md.AI_TACKLE_RECOVER
+          end
         end
       elseif carrier.z == 0 and carrier.vz == 0
           and b.z <= balldata.PICKUP_MAX_Z
@@ -438,6 +449,13 @@ local function do_shot(world, p, fdx, fdy, tick)
     ballmod.kick(b, p.id, dx, dy, balldata.SHOT_SPEED, balldata.SHOT_VZ, tick)
     p.action, p.action_timer = balldata.ACTION.SHOOT, balldata.KICK_RECOVER
   elseif world.match and b.owner ~= 0 then
+    -- F-08 delta review: an AI B intent is a SHOOT committed while it owned the
+    -- ball. If possession changed before resolution, the stale shot must NOT become
+    -- a shoulder attack (or self-knockdown on a keeper). The shoulder is a human
+    -- action; a stale AI shot simply cancels.
+    if p.id ~= world.controlled and p.ai_intent == md.AI_INTENT.SHOOT then
+      return
+    end
     -- G5 minimal shoulder tackle (B near an opposing carrier): power compare.
     local carrier = world.players[b.owner]
     if carrier.team ~= p.team and carrier.z == 0 and carrier.vz == 0

@@ -101,6 +101,7 @@ function match.setup(world, opts)
         ai_mask = 0, ai_tx = 0, ai_ty = 0, ai_decide = -1000,
         ai_rel = 0, ai_hold = 0, ai_action = 0,
         ai_tackle = -1000, ai_gait = movement.GAIT_IDLE, -- F-08 (canonical)
+        ai_intent = 0, -- F-08 delta: committed AI action kind (canonical)
         down_timer = 0, getup_timer = 0,
         slide_timer = 0, -- F-07 active human slide window (canonical)
       }
@@ -131,7 +132,7 @@ function match.begin_kickoff(world, kick_team)
     p.land_timer, p.action_timer, p.action = 0, 0, 0
     p.down_timer, p.getup_timer, p.slide_timer = 0, 0, 0
     p.ai_mask, p.ai_rel, p.ai_hold, p.ai_action = 0, 0, 0, 0
-    p.ai_tackle, p.ai_gait = -1000, movement.GAIT_IDLE -- F-08: clean AI state
+    p.ai_tackle, p.ai_gait, p.ai_intent = -1000, movement.GAIT_IDLE, 0 -- F-08: clean AI state
     p.face = (p.attack_dir > 0) and 0 or 4
     -- kicking captain starts at the centre with the ball
     if p.id == captain_id(kick_team) then
@@ -287,7 +288,7 @@ local function place_restart(world, kind, team, x, y, taker)
   for _, p in ipairs(world.players) do
     p.pend_a, p.pend_b = -1000, -1000
     p.slide_timer = 0 -- F-07: no committed slide survives a set-piece placement
-    p.ai_tackle, p.ai_gait = -1000, movement.GAIT_IDLE -- F-08: clean AI state
+    p.ai_tackle, p.ai_gait, p.ai_intent = -1000, movement.GAIT_IDLE, 0 -- F-08: clean AI state
   end
   ballmod.give(b, taker)
 end
