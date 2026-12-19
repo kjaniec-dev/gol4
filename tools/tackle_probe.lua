@@ -19,6 +19,7 @@ local sim = require("src.sim.sim")
 local input = require("src.sim.input")
 local fx = require("src.sim.fixed")
 local md = require("src.data.match")
+local fast = require("src.data.profiles").TUNE.fast -- the live AI cadence (profiles)
 local balldata = require("src.data.ball")
 local ballmod = require("src.sim.ball")
 local movement = require("src.data.movement")
@@ -120,7 +121,7 @@ print("== Part 1: moving carrier (dash dribble), chase from BEHIND ==")
 print("   (carrier at x=240 dribbling left; human starts to its right)")
 local save_pressure, save_shoot = md.AI_PASS_PRESSURE, md.AI_SHOOT_RANGE
 md.AI_PASS_PRESSURE, md.AI_SHOOT_RANGE = 0, 0 -- probe-only: keep the carrier dribbling
-local save_decide = md.AI_DECIDE_TICKS
+local save_decide = fast.AI_DECIDE_TICKS
 for _, gait in ipairs({ "walk", "dash", "hustle" }) do
   local gap = (gait == "hustle") and 48 or ((gait == "dash") and 16 or 12)
   for _, pd in ipairs({ 12, 14, 16, 18, 20, 24, 28 }) do
@@ -153,7 +154,7 @@ for _, pd in ipairs({ 12, 14, 16, 18, 20, 24 }) do
 end
 
 print("== Part 2: stationary carrier, four approach directions ==")
-md.AI_DECIDE_TICKS = 1000000 -- probe-only: carrier never re-decides (stays put)
+fast.AI_DECIDE_TICKS = 1000000 -- probe-only: carrier never re-decides (stays put)
 for _, d in ipairs({
   { name = "from right (behind)", dx = 1, dy = 0, mask = input.mask({ "left" }) },
   { name = "from left (front)", dx = -1, dy = 0, mask = input.mask({ "right" }) },
@@ -169,7 +170,7 @@ for _, d in ipairs({
     print(string.format("  %-22s press<=%-2d  %s", d.name, pd, fmt(r)))
   end
 end
-md.AI_DECIDE_TICKS = save_decide
+fast.AI_DECIDE_TICKS = save_decide
 md.AI_PASS_PRESSURE, md.AI_SHOOT_RANGE = save_pressure, save_shoot
 
 -- ---------------------------------------------------------------------------

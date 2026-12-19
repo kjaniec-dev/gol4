@@ -358,21 +358,46 @@
 --   g5-tackling:            b2a97220 (v12) -> a1b318b2 (v13 serialization only)
 --   g5-smoke:               88fad018 (v12) -> 8a576f02 (v13 serialization only)
 -- All hashes independently re-verified with exact-integer Python (FNV-1a-add).
+--
+-- G5 SLOW-ARCADE SPIKE (2026-12-20): canonical serialization grew v13 -> v14.
+-- Match worlds add m.profile, m.control, m.cmd, m.cmd_tick and p*.burst; training
+-- worlds change ONLY the header line. These replays run FAST + AUTO (the default of
+-- sim.new), which is the rescue gameplay: all sixteen are SERIALIZATION-ONLY.
+-- tests/test_profiles.lua strips the v14 fields and asserts every v13 hash below,
+-- permanently; tools/fast_trace.lua compares whole matches tick by tick with a
+-- checkout of 8d9cd07.
+--   g1-four-player:         d7983d58 (v13) -> 170684fb (v14)
+--   g1-smoke:               73adcc21 (v13) -> 4c561ec2 (v14)
+--   g2-scroll:              af4ef85d (v13) -> 4efb9666 (v14)
+--   g3-jump:                50752591 (v13) -> 218d877a (v14)
+--   g3-movement:            46426e9e (v13) -> c392e0e1 (v14)
+--   g4-ball-physics:        969121aa (v13) -> dc36e14d (v14)
+--   g4-dribbling:           aaf7bfbb (v13) -> bd59e186 (v14)
+--   g4-possession-transfer: 6b869941 (v13) -> 9be3ff02 (v14)
+--   g4-smoke:               e754679b (v13) -> 5b94bdce (v14)
+--   g5-ai-goal:             955a4bdc (v13) -> f08a087c (v14)
+--   g5-fullmatch:           93ff0134 (v13) -> b11172d6 (v14)
+--   g5-human-goal:          8a576f02 (v13) -> bd55eade (v14)
+--   g5-kickoff:             6779a893 (v13) -> f93db009 (v14)
+--   g5-setpieces:           4cdc3fcb (v13) -> 5c1b01a7 (v14)
+--   g5-smoke:               8a576f02 (v13) -> bd55eade (v14)
+--   g5-tackling:            a1b318b2 (v13) -> 17c63e20 (v14)
+-- Hashes computed with an independent exact-integer Python FNV-1a-add.
 return {
-  ["g1-smoke"] = "73adcc21",
-  ["g1-four-player"] = "d7983d58",
-  ["g2-scroll"] = "af4ef85d",
-  ["g3-movement"] = "46426e9e",
-  ["g3-jump"] = "50752591",
-  ["g4-ball-physics"] = "969121aa",
-  ["g4-dribbling"] = "aaf7bfbb",
-  ["g4-possession-transfer"] = "6b869941",
-  ["g4-smoke"] = "e754679b",
-  ["g5-kickoff"] = "6779a893",
-  ["g5-human-goal"] = "8a576f02",
-  ["g5-ai-goal"] = "955a4bdc",
-  ["g5-setpieces"] = "4cdc3fcb",
-  ["g5-fullmatch"] = "93ff0134",
-  ["g5-smoke"] = "8a576f02",
-  ["g5-tackling"] = "a1b318b2",
+  ["g1-smoke"] = "4c561ec2",
+  ["g1-four-player"] = "170684fb",
+  ["g2-scroll"] = "4efb9666",
+  ["g3-movement"] = "c392e0e1",
+  ["g3-jump"] = "218d877a",
+  ["g4-ball-physics"] = "dc36e14d",
+  ["g4-dribbling"] = "bd59e186",
+  ["g4-possession-transfer"] = "9be3ff02",
+  ["g4-smoke"] = "5b94bdce",
+  ["g5-kickoff"] = "f93db009",
+  ["g5-human-goal"] = "bd55eade",
+  ["g5-ai-goal"] = "f08a087c",
+  ["g5-setpieces"] = "5c1b01a7",
+  ["g5-fullmatch"] = "b11172d6",
+  ["g5-smoke"] = "bd55eade",
+  ["g5-tackling"] = "17c63e20",
 }

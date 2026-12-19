@@ -21,6 +21,10 @@
 -- (src/sim/ball.lua + src/data/ball.lua, PROVISIONAL pending queue #3) are reused
 -- verbatim. G5 match/AI/combat tuning is PROVISIONAL (src/data/match.lua).
 --
+-- Match tempo comes from world.tune (src/data/profiles.lua): one engine, three
+-- profiles. sim.new{match=true, profile="classic"|"balanced"|"fast",
+-- control="auto"|"captain"}; the defaults are fast + auto (the G5 rescue).
+--
 -- CLOCK NOTE: the GOL4 sim clock is exactly 60 ticks/second by definition.
 -- It is NOT the original emulator frame clock (NTSC NES ~60.0988 fps).
 -- Reference traces carry their own rational fps; tools/compare.lua aligns
@@ -37,7 +41,7 @@ local camera = require("src.sim.camera")
 local md = require("src.data.match")
 local matchmod = require("src.sim.match")
 local aimod = require("src.sim.ai")
-local feel = require("src.data.feel")
+local profiles = require("src.data.profiles")
 local play = require("src.sim.play")
 
 local sim = {}
@@ -109,6 +113,7 @@ function sim.new(opts)
     world.controllers = opts.controllers or 1
     assert(world.controllers >= 1 and world.controllers <= input.MAX_PLAYERS,
       "controllers must be 1..4")
+    world.tune = profiles.get(opts.profile or "fast")
     matchmod.setup(world, opts)
     world._ctrl_prev = {}
     for i = 1, world.controllers do world._ctrl_prev[i] = 0 end
@@ -142,22 +147,23 @@ end
 -- Ground speed for a gait tier. Training: the G3 PROVISIONAL tiers (unchanged).
 -- Match (G5 rescue, src/data/feel.lua): jog / sprint / burst with the run-rank
 -- RUN multiplier, and a carry penalty while dribbling.
-local function gait_speed(p, gait, match, has_ball)
-  if not match then return movement.tier_speed(gait, p.run_rank) end
+-- `ai`: AI entities sprint at their own (profile) speed.
+local function gait_speed(p, gait, tune, has_ball, ai)
+  if not tune then return movement.tier_speed(gait, p.run_rank) end
   if gait == movement.GAIT_IDLE then return 0 end
-  local base = feel.JOG_SPEED
-  if gait == movement.GAIT_DASH then base = feel.SPRINT_SPEED
-  elseif gait == movement.GAIT_HUSTLE then base = feel.BURST_SPEED end
+  local base = tune.JOG_SPEED
+  if gait == movement.GAIT_DASH then base = ai and tune.AI_SPRINT or tune.SPRINT_SPEED
+  elseif gait == movement.GAIT_HUSTLE then base = tune.BURST_SPEED end
   local sp = fx.mul(base, movement.RUN_MULT[p.run_rank])
-  if has_ball then sp = fx.mul(sp, feel.CARRY_MULT) end
+  if has_ball then sp = fx.mul(sp, tune.CARRY_MULT) end
   return sp
 end
 
-local function takeoff(p, dir, dx, dy, match)
+local function takeoff(p, dir, dx, dy, tune)
   p.vz = movement.JUMP_VZ
   if dir >= 0 then
     local gait = p.gait >= movement.GAIT_WALK and p.gait or movement.GAIT_WALK
-    local sp = gait_speed(p, gait, match, false)
+    local sp = gait_speed(p, gait, tune, false)
     local diag = (dx ~= 0 and dy ~= 0) and movement.DIAG or ONE
     p.vx = fx.mul(dx * sp, diag)
     p.vy = fx.mul(dy * sp, diag)
@@ -193,9 +199,9 @@ end
 -- G3 behavior is unchanged when the player has no ball; with the ball, the
 -- A+B jump is replaced by the G4 context action (resolver below). G5: a
 -- downed/getting-up player is incapacitated (match only; training timers are 0).
-local function step_player(p, prev_mask, mask, tick, has_ball, match, cap)
+local function step_player(p, prev_mask, mask, tick, has_ball, tune, cap)
   p.px, p.py, p.pz = p.x, p.y, p.z
-  local tap_window = match and feel.TAP_WINDOW or movement.TAP_WINDOW
+  local tap_window = tune and tune.TAP_WINDOW or movement.TAP_WINDOW
 
   if p.down_timer > 0 then
     p.down_timer = p.down_timer - 1
@@ -249,11 +255,16 @@ local function step_player(p, prev_mask, mask, tick, has_ball, match, cap)
   end
 
   if dir >= 0 and prev_dir < 0 then
-    if dir == p.tap_dir and (tick - p.tap_tick) <= tap_window then
+    local same = (dir == p.tap_dir)
+    if tune and tune.TAP_SLOP and p.tap_dir >= 0 then
+      local turn = (dir - p.tap_dir) % 8
+      same = turn <= 1 or turn == 7 -- a thumb rolling one octant still double-taps
+    end
+    if same and (tick - p.tap_tick) <= tap_window then
       if p.gait < movement.GAIT_HUSTLE then p.gait = p.gait + 1 end
     elseif dir == p.tap_dir then
       if p.gait < movement.GAIT_WALK then p.gait = movement.GAIT_WALK end
-    elseif match and p.gait >= movement.GAIT_WALK and (tick - p.last_dir_tick) <= tap_window then
+    elseif tune and p.gait >= movement.GAIT_WALK and (tick - p.last_dir_tick) <= tap_window then
       -- G5 rescue: a quick change of direction through neutral keeps the
       -- established sprint (a d-pad turn must not drop you back to a jog).
       p.gait = p.gait -- unchanged
@@ -267,12 +278,23 @@ local function step_player(p, prev_mask, mask, tick, has_ball, match, cap)
   -- nil for the human and in training): an AI arriving at its target and
   -- re-pressing within the tap window must not escalate past its role's tier.
   if cap and p.gait > cap then p.gait = cap end
+  -- Profiles: a burst is a short kick of pace, not a permanent top gear. It
+  -- drops to a sprint when spent and comes back once fully recovered.
+  -- p.burst > 0: ticks spent of the current burst; < 0: ticks left to recover.
+  if tune and tune.BURST_TICKS > 0 then
+    if p.gait == movement.GAIT_HUSTLE and p.burst >= 0 and p.burst < tune.BURST_TICKS then
+      p.burst = p.burst + 1
+    else
+      if p.gait == movement.GAIT_HUSTLE then p.gait = movement.GAIT_DASH end
+      if p.burst > 0 then p.burst = -2 * p.burst elseif p.burst < 0 then p.burst = p.burst + 1 end
+    end
+  end
 
   local ab_held = input.has(mask, "a") and input.has(mask, "b")
   local ab_new = ab_held and not (input.has(prev_mask, "a") and input.has(prev_mask, "b"))
   local grounded = (p.z == 0 and p.vz == 0)
   if ab_new and grounded and p.land_timer == 0 and not has_ball then
-    takeoff(p, dir, dx, dy, match)
+    takeoff(p, dir, dx, dy, tune)
   end
 
   local airborne = (p.z > 0 or p.vz ~= 0)
@@ -291,18 +313,18 @@ local function step_player(p, prev_mask, mask, tick, has_ball, match, cap)
   elseif p.land_timer > 0 then
     p.land_timer = p.land_timer - 1
   else
-    local target = (dir >= 0) and gait_speed(p, p.gait, match, has_ball) or 0
+    local target = (dir >= 0) and gait_speed(p, p.gait, tune, has_ball, cap ~= nil) or 0
     local tvx, tvy = 0, 0
     if dir >= 0 then
       local diag = (dx ~= 0 and dy ~= 0) and movement.DIAG or ONE
       -- G5 rescue: match diagonals are normalized (no 41% faster diagonal run).
-      if match and dx ~= 0 and dy ~= 0 then diag = balldata.DIAG_LEAD end
+      if tune and dx ~= 0 and dy ~= 0 then diag = balldata.DIAG_LEAD end
       tvx = fx.mul(dx * target, diag)
       tvy = fx.mul(dy * target, diag)
     end
     local step
-    if match then
-      step = (target == 0) and feel.FRICTION or feel.ACCEL
+    if tune then
+      step = (target == 0) and tune.FRICTION or tune.ACCEL
     else
       step = (target == 0) and movement.FRICTION or movement.ACCEL
     end
@@ -333,7 +355,7 @@ local function can_kick_free(world, b, p, tick)
     pass_to = m.pass_to
     pass_team = world.players[pass_to].team
   end
-  return ballmod.can_kick(b, p, tick, pass_to, pass_team)
+  return ballmod.can_kick(b, p, tick, pass_to, pass_team, world.tune)
 end
 
 -- Review R3: committed AI intent semantics at resolution. An AI button press
@@ -386,7 +408,7 @@ local function apply_human_contact(world, p, hit)
     knockdown(world, carrier)
     -- G5 rescue: a successful tackle is rewarded -- short recovery so the new
     -- owner can play on at once (a whiff still costs the full committed slide).
-    p.action, p.action_timer = balldata.ACTION.SLIDE, feel.STEAL_RECOVER
+    p.action, p.action_timer = balldata.ACTION.SLIDE, world.tune.STEAL_RECOVER
     p.vx, p.vy = 0, 0
   end
 end
@@ -408,9 +430,28 @@ local function match_pass(world, p, dx, dy, tick, held)
   ballmod.kick(b, p.id, 0, 0, 0, balldata.PASS_VZ, tick)
   b.vx, b.vy = plan.vx, plan.vy
   m.pass_to, m.pass_tick, m.pass_dir = plan.to, tick, held
-  if plan.to ~= 0 and p.team == 1 and world.players[plan.to].team == 1 then
+  -- A teammate / keeper played this pass: the reception assist compares against
+  -- what the HUMAN holds right now, not the AI kicker's mask.
+  if p.id ~= world.controlled and (matchmod.is_captain(world) or world.tune.STRICT_CONTROL) then
+    m.pass_dir = world._ctrl_prev[1] % 16
+  end
+  if plan.to ~= 0 and p.team == 1 and world.players[plan.to].team == 1
+      and not matchmod.is_captain(world) then
     matchmod.set_controlled(world, plan.to)
   end
+end
+
+-- Action buffer (profiles): an A/B press made while a pass is still rolling to
+-- the human waits for the ball and plays first time. Returns "wait", "drop" (the
+-- pass was cut out: a stale press must not become a tackle) or nil (resolve now).
+local function buffered(world, p, tick, pend)
+  local n = world.tune and world.tune.ACTION_BUFFER or 0
+  if n == 0 or p.id ~= world.controlled then return nil end
+  local b = world.ball
+  if b.owner == p.id or can_kick_free(world, b, p, tick) then return nil end
+  if b.owner == 0 and world.match.pass_to == p.id and (tick - pend) < n then return "wait" end
+  if (tick - pend) > balldata.AB_WINDOW then return "drop" end
+  return nil
 end
 
 local function do_pass(world, p, fdx, fdy, tick, dx_in, dy_in, held)
@@ -449,8 +490,13 @@ local function do_pass(world, p, fdx, fdy, tick, dx_in, dy_in, held)
             p.vx, p.vy = fdx * md.SLIDE_SPEED, fdy * md.SLIDE_SPEED
           else
             -- G5 rescue: out of tackle reach, A switches to a clearly
-            -- better-placed teammate (manual switch on defence).
-            matchmod.manual_switch(world)
+            -- better-placed teammate (manual switch on defence). Captain mode:
+            -- A sends the nearest teammate to press instead.
+            if matchmod.is_captain(world) then
+              matchmod.command(world, md.CMD.PRESS)
+            else
+              matchmod.manual_switch(world)
+            end
           end
         end
       elseif world.match then
@@ -465,8 +511,8 @@ local function do_pass(world, p, fdx, fdy, tick, dx_in, dy_in, held)
         -- the transition (so later same-tick actions see it). Training is untouched.
         if p.ai_intent == md.AI_INTENT.TACKLE then
           local valid = not carrier.is_gk
-              and (tick - b.settle) >= md.AI_SETTLE_TICKS
-              and (tick - p.ai_tackle) >= md.AI_TACKLE_COOLDOWN
+              and (tick - b.settle) >= world.tune.AI_SETTLE_TICKS
+              and (tick - p.ai_tackle) >= world.tune.AI_TACKLE_COOLDOWN
               and carrier.z == 0 and carrier.vz == 0
               and b.z <= balldata.PICKUP_MAX_Z
               and ballmod.dist2(b.x, b.y, p.x, p.y) <= balldata.radius2(balldata.TACKLE_RANGE)
@@ -494,6 +540,8 @@ local function do_pass(world, p, fdx, fdy, tick, dx_in, dy_in, held)
         ballmod.give(b, p.id)
         p.action, p.action_timer = balldata.ACTION.SLIDE, balldata.SLIDE_TICKS
       end
+    elseif p.id == world.controlled then
+      matchmod.command(world, md.CMD.PASS) -- captain: call for the ball
     end
   elseif world.match and p.id ~= world.controlled
       and not ai_free_kick_ok(world, p, md.AI_INTENT.PASS) then
@@ -512,7 +560,12 @@ local function do_pass(world, p, fdx, fdy, tick, dx_in, dy_in, held)
     end
     p.action, p.action_timer = balldata.ACTION.KICK, balldata.KICK_RECOVER
   elseif world.match and b.owner == 0 and p.id == world.controlled then
-    matchmod.manual_switch(world) -- loose ball out of reach: A switches
+    if matchmod.is_captain(world) then
+      -- our pass is on its way to a teammate: ask for the return; else chase it
+      matchmod.command(world, matchmod.own_pass_live(world) and md.CMD.PASS or md.CMD.PRESS)
+    else
+      matchmod.manual_switch(world) -- loose ball out of reach: A switches
+    end
   end
 end
 
@@ -544,7 +597,9 @@ local function do_shot(world, p, fdx, fdy, tick, dy_in)
     end
     -- G5 minimal shoulder tackle (B near an opposing carrier): power compare.
     local carrier = world.players[b.owner]
-    if carrier.team ~= p.team and carrier.z == 0 and carrier.vz == 0
+    if carrier.team == p.team and p.id == world.controlled then
+      matchmod.command(world, md.CMD.SHOOT) -- captain: tell the carrier to shoot
+    elseif carrier.team ~= p.team and carrier.z == 0 and carrier.vz == 0
         and ballmod.dist2(b.x, b.y, p.x, p.y) <= balldata.radius2(md.SHOULDER_RANGE) then
       if carrier.is_gk then
         knockdown(world, p)
@@ -555,6 +610,8 @@ local function do_shot(world, p, fdx, fdy, tick, dy_in)
       end
       p.action, p.action_timer = balldata.ACTION.SLIDE, balldata.SLIDE_TICKS
     end
+  elseif world.match and p.id == world.controlled and matchmod.own_pass_live(world) then
+    matchmod.command(world, md.CMD.SHOOT) -- captain: finish this pass
   end
 end
 
@@ -616,7 +673,7 @@ local function resolve_actions(world, prev_masks, masks, tick, ctl_start)
         p.pend_a, p.pend_b = -1000, -1000
         if has_ball and grounded and p.land_timer == 0 and p.action_timer == 0 then
           if dir >= 0 and (p.gait >= movement.GAIT_DASH or dy ~= 0) then
-            takeoff(p, dir, dx, dy, world.match ~= nil)
+            takeoff(p, dir, dx, dy, world.tune)
           elseif dx ~= 0 then
             ballmod.kick(b, p.id, (dx > 0) and 1 or -1, 0,
               balldata.HEEL_SPEED, balldata.HEEL_VZ, tick)
@@ -628,15 +685,19 @@ local function resolve_actions(world, prev_masks, masks, tick, ctl_start)
         end
       end
 
-      if p.pend_a >= 0 and (tick - p.pend_a) >= balldata.AB_WINDOW then
+      local ready_a = p.pend_a >= 0 and (tick - p.pend_a) >= balldata.AB_WINDOW
+      local ready_b = p.pend_b >= 0 and (tick - p.pend_b) >= balldata.AB_WINDOW
+      local hold_a = ready_a and buffered(world, p, tick, p.pend_a)
+      local hold_b = ready_b and buffered(world, p, tick, p.pend_b)
+      if ready_a and hold_a ~= "wait" then
         p.pend_a = -1000
-        if grounded and p.land_timer == 0 and p.action_timer == 0 then
+        if not hold_a and grounded and p.land_timer == 0 and p.action_timer == 0 then
           do_pass(world, p, fdx, fdy, tick, dx, dy, mask % 16)
         end
       end
-      if p.pend_b >= 0 and (tick - p.pend_b) >= balldata.AB_WINDOW then
+      if ready_b and hold_b ~= "wait" then
         p.pend_b = -1000
-        if grounded and p.land_timer == 0 and p.action_timer == 0 then
+        if not hold_b and grounded and p.land_timer == 0 and p.action_timer == 0 then
           do_shot(world, p, fdx, fdy, tick, dy)
         end
       end
@@ -769,7 +830,7 @@ function sim.step(world, masks)
       if world.match and p.id ~= world.controlled then
         cap = (p.ai_gait > movement.GAIT_WALK) and p.ai_gait or movement.GAIT_WALK
       end
-      step_player(p, prev[i], eff[i], world.tick, b.owner == p.id, world.match ~= nil, cap)
+      step_player(p, prev[i], eff[i], world.tick, b.owner == p.id, world.tune, cap)
     else
       p.px, p.py, p.pz = p.x, p.y, p.z
       p.vx, p.vy = 0, 0
@@ -785,14 +846,15 @@ function sim.step(world, masks)
   if live then
     if b.owner ~= 0 then
       if world.match then
-        ballmod.step_held_match(b, world.players[b.owner], world.tick)
+        ballmod.step_held_match(b, world.players[b.owner], world.tick, world.tune)
       else
         ballmod.step_held(b, world.players[b.owner], world.tick)
       end
     else
       ballmod.step_free(b, world.tick)
     end
-    ballmod.resolve_pickup(b, world.players, world.tick, world.match and world.match.pass_to or 0)
+    ballmod.resolve_pickup(b, world.players, world.tick,
+      world.match and world.match.pass_to or 0, world.tune)
     -- Match-only; training never reads b.settle.
     if world.match and b.owner ~= 0 and b.owner ~= owner_before then
       b.settle = world.tick
@@ -801,7 +863,7 @@ function sim.step(world, masks)
     -- times out.
     if world.match and world.match.pass_to ~= 0 then
       local m = world.match
-      if b.owner ~= 0 or (world.tick - m.pass_tick) > feel.PASS_TIMEOUT
+      if b.owner ~= 0 or (world.tick - m.pass_tick) > world.tune.PASS_TIMEOUT
           or (b.vx == 0 and b.vy == 0 and b.z == 0 and b.vz == 0) then
         m.pass_to = 0
       end
@@ -815,14 +877,23 @@ function sim.step(world, masks)
 
   if world.match then
     matchmod.tick(world)
+    matchmod.expire_command(world)
   end
 
   local target = world.players[world.match and world.controlled or 1]
+  local keep = nil
+  if world.match and world.tune.CAM_BALL then
+    keep = target
+    if b.owner ~= 0 and b.owner ~= target.id then
+      -- someone else is on the ball: frame the midpoint of you and the ball
+      target = { x = math.floor((keep.x + b.x) / 2), y = math.floor((keep.y + b.y) / 2) }
+    end
+  end
   if b.owner == 0 and (b.vx ~= 0 or b.vy ~= 0 or b.z > 0 or b.vz ~= 0) then
     target = b
   end
   if world.match then
-    camera.follow_match(world.cam, target, target ~= b and target.face or nil)
+    camera.follow_match(world.cam, target, target ~= b and target.face or nil, world.tune, keep)
   else
     camera.follow(world.cam, target)
   end
@@ -842,6 +913,7 @@ function sim.from_scenario(sc)
     return sim.new({
       match = true, seed = sc.seed, controllers = sc.players or 1,
       team1 = sc.team1, team2 = sc.team2,
+      profile = sc.profile, control = sc.control,
     })
   end
   return sim.new({ seed = sc.seed, players = sc.players })

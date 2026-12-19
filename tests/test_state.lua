@@ -23,6 +23,8 @@ return {
   { name = "state: canonical serialization of a known world", fn = function()
     local w = sim.new({ seed = 0, players = 1 })
     sim.step(w, { 0 })
+    -- Slow-arcade spike: format v14 adds match-only fields (profile, control mode,
+    -- captain command, burst); a training world changes only the header.
     -- G5 rescue review R1: format v13 adds the keeper dive state (p.dive, inert 0
     -- in training), separate from the human slide window.
     -- G5 rescue: format v12 adds the forced AI pass receiver (p.ai_target, inert 0
@@ -33,7 +35,7 @@ return {
     -- v9 added the active slide window (p.slide, always 0 in training). v8 added the
     -- physical controller input history (ctrl1), formation identity + first-half
     -- kickoff team (match block only).
-    local expected = "gol4-state-v13\n"
+    local expected = "gol4-state-v14\n"
       .. "tick=1\npaused=0\nrng=0\ncontrollers=1\ncontrolled=0\nplayers=1\nctrl1=0\nmatch=0\n"
       .. "p1.x=65536\np1.y=28672\np1.z=0\np1.vx=0\np1.vy=0\np1.vz=0\n"
       .. "p1.face=2\np1.gait=0\np1.state=0\np1.tap_dir=-1\np1.tap_tick=-1000\np1.last_dir=-1000\n"
@@ -54,9 +56,10 @@ return {
   { name = "state: canonical hash golden for known world", fn = function()
     local w = sim.new({ seed = 0, players = 1 })
     sim.step(w, { 0 })
+    -- v14 (slow-arcade spike): training changes only the header line.
     -- v13 (G5 rescue review R1): v12 + dive (inert in training).
     -- Independently re-verified with exact-integer Python (FNV-1a-add).
-    T.eq(state.hash(w), "7d68fe7f")
+    T.eq(state.hash(w), "c3cec99a")
   end },
   { name = "state: stripping v13 additions reproduces the v12 hash (G1-G4 unchanged)", fn = function()
     local w = sim.new({ seed = 0, players = 1 })
@@ -64,7 +67,7 @@ return {
     local s = state.serialize(w)
     local out = {}
     for line in s:gmatch("[^\n]+") do
-      if line == "gol4-state-v13" then
+      if line == "gol4-state-v14" then
         out[#out + 1] = "gol4-state-v12"
       elseif not line:match("^p%d+%.dive=") then
         out[#out + 1] = line
@@ -79,7 +82,7 @@ return {
     local s = state.serialize(w)
     local out = {}
     for line in s:gmatch("[^\n]+") do
-      if line == "gol4-state-v13" then
+      if line == "gol4-state-v14" then
         out[#out + 1] = "gol4-state-v11"
       elseif not line:match("^p%d+%.ai_target=") and not line:match("^p%d+%.dive=") then
         out[#out + 1] = line
@@ -95,7 +98,7 @@ return {
     local s2 = state.serialize(w)
     T.eq(s1, s2)
     for line in s1:gmatch("[^\n]+") do
-      if line ~= "gol4-state-v13" then
+      if line ~= "gol4-state-v14" then
         T.ok(line:match("=%-?%d+$"), "non-integer value in line: " .. line)
       end
     end

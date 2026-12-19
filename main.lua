@@ -1,4 +1,4 @@
--- GOL4 entry point (LÖVE 11.5). G1: boot -> placeholder match scene.
+-- GOL4 entry point (LÖVE 11.5). G1: boot -> match setup -> match scene.
 -- The simulation is deterministic and headless-runnable; this file only
 -- wires devices, the fixed 60 Hz accumulator (inside the match scene) and
 -- rendering together. Physical press edges are routed to the match scene's
@@ -20,6 +20,7 @@ local input = require("src.sim.input")
 
 local scenes = {
   boot = require("src.scenes.boot"),
+  setup = require("src.scenes.setup"),
   match = require("src.scenes.match"),
 }
 

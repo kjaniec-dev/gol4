@@ -5,7 +5,7 @@ LUA  ?= luajit
 LOVE ?= love
 
 .PHONY: test check lint syntax run smoke shots shots-g5 gif-g5 evidence-g5 gif-tackle evidence-tackle \
-	probe-rescue moments-rescue clean
+	probe-rescue moments-rescue probe-profiles clean
 
 ## Run the headless deterministic test suite
 test:
@@ -75,6 +75,13 @@ probe-rescue:
 
 moments-rescue:
 	$(LUA) tools/rescue_moments.lua 20261214 4700
+
+## G5 slow-arcade spike: profile comparison (12 full matches per line, identical
+## seeds and input policies). Other policies: team:<delay>, solo:<delay>, sharp.
+probe-profiles:
+	@for p in classic balanced fast; do for c in auto captain; do \
+		$(LUA) tools/profile_probe.lua $$p $$c casual 12 || exit 1; \
+		$(LUA) tools/profile_probe.lua $$p $$c good 12 || exit 1; done; done
 
 clean:
 	rm -rf build

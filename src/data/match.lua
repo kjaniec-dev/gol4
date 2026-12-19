@@ -128,6 +128,14 @@ match.AI_TACKLE_RECOVER = 10
 -- Internal action codes (canonical via p.ai_intent; inert 0 in training).
 match.AI_INTENT = { NONE = 0, PASS = 1, TACKLE = 2, SHOOT = 3 }
 
+-- Captain control mode (G5 slow-arcade spike, DESIGN): contextual commands to
+-- AI teammates. Canonical via m.cmd / m.cmd_tick.
+match.CMD = { NONE = 0, PASS = 1, SHOOT = 2, PRESS = 3 }
+match.CMD_NAMES = { [1] = "PASS!", [2] = "SHOOT!", [3] = "PRESS!" }
+match.CMD_TICKS = 120       -- a command stays active this long (2 s)
+match.CMD_SHOOT_RANGE = 150 -- px: a SHOOT command is taken from here, else the carrier drives on
+match.CMD_RETRY = 6         -- ticks between attempts to carry a command out
+
 -- Minimal goalkeeper (G5 placeholder; full keeper mechanics are G7).
 -- PROVISIONAL (ESTIMATED). Only the keeper catches (DOCUMENTED S4).
 match.GK_LINE_OFF = 12       -- px: keeper rests this far in front of the goal line

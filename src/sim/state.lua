@@ -38,7 +38,7 @@ function state.serialize(world)
   local movement = require("src.data.movement")
   local md = require("src.data.match")
   local lines = {
-    "gol4-state-v13",
+    "gol4-state-v14",
     string.format("tick=%d", world.tick),
     string.format("paused=%d", world.paused and 1 or 0),
     string.format("rng=%d", world.rng.s),
@@ -89,6 +89,12 @@ function state.serialize(world)
     lines[#lines + 1] = string.format("m.pass_to=%d", m.pass_to)
     lines[#lines + 1] = string.format("m.pass_tick=%d", m.pass_tick)
     lines[#lines + 1] = string.format("m.pass_dir=%d", m.pass_dir)
+    -- Slow-arcade spike (v14, match only): the tempo profile and control mode
+    -- select the rules of motion; the captain command drives AI teammates.
+    lines[#lines + 1] = string.format("m.profile=%d", m.profile)
+    lines[#lines + 1] = string.format("m.control=%d", m.control_mode)
+    lines[#lines + 1] = string.format("m.cmd=%d", m.cmd)
+    lines[#lines + 1] = string.format("m.cmd_tick=%d", m.cmd_tick)
   else
     lines[#lines + 1] = "match=0"
   end
@@ -148,6 +154,9 @@ function state.serialize(world)
     -- Review R1: the keeper dive is its own committed movement state (v13).
     -- Always 0 in training.
     lines[#lines + 1] = string.format("p%d.dive=%d", p.id, p.dive_timer)
+    if world.match then -- v14: spent burst ticks (BURST_TICKS profiles)
+      lines[#lines + 1] = string.format("p%d.burst=%d", p.id, p.burst)
+    end
   end
   local b = world.ball
   lines[#lines + 1] = string.format("ball.x=%d", b.x)

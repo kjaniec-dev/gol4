@@ -1,6 +1,6 @@
 -- GOL4 native evidence capture (tools only; never part of the game).
 --
---   xvfb-run -a love tools/capture <out_dir> <seed> <windows> [ticks]
+--   xvfb-run -a love tools/capture <out_dir> <seed> <windows> [ticks] [profile] [control]
 --
 -- Drives the REAL interactive match scene (src.scenes.match): the scripted
 -- player (tools/lib/pilot.lua) decides a controller mask from the scene's world
@@ -52,6 +52,9 @@ function love.load(args)
   draw.init()
   audio.init()
   C.scene = require("src.scenes.match")
+  -- FAST + AUTO by default: the rescue evidence stays reproducible.
+  local sel = require("src.scenes.setup").selection
+  sel.profile, sel.control = args[5] or "fast", args[6] or "auto"
   C.scene.load()
   if seed ~= 20261214 then C.scene.reseed(seed) end
   C.ap = P.new_pilot()

@@ -15,6 +15,7 @@ local balldata = require("src.data.ball")
 local md = require("src.data.match")
 local geom = require("src.sim.geom")
 local sprites = require("src.render.sprites")
+local font = require("src.render.font")
 
 local fx = {}
 
@@ -25,7 +26,7 @@ local S -- state
 function fx.reset()
   S = {
     owner = 0, phase = -1, down = {}, slide = {}, controlled = 0,
-    effects = {}, trail = {}, shake_until = -1, shake_amp = 0,
+    cmd_tick = -1000, effects = {}, trail = {}, shake_until = -1, shake_amp = 0,
   }
 end
 fx.reset()
@@ -97,6 +98,15 @@ function fx.observe(world)
       cues[#cues + 1] = "dive"
     end
     S.slide[p.id] = p.dive_timer
+  end
+
+  -- captain commands: the shout pops up over the captain
+  if m.cmd_tick ~= S.cmd_tick then
+    if m.cmd ~= md.CMD.NONE then
+      add("shout", 0, 0, tick, 36, { text = md.CMD_NAMES[m.cmd], id = world.controlled })
+      cues[#cues + 1] = "switch"
+    end
+    S.cmd_tick = m.cmd_tick
   end
 
   if world.controlled ~= S.controlled then
@@ -213,6 +223,10 @@ function fx.draw_over(world, cam)
         local cx, sy = math.cos(ang), math.sin(ang)
         love.graphics.line(x + cx * r * 0.4, y + sy * r * 0.4, x + cx * r, y + sy * r)
       end
+    elseif e.kind == "shout" then
+      local p = world.players[e.id]
+      local x, y = screen_pos(p.x, p.y, cam)
+      font.printf(e.text, x - 40, y - sprites.H - 16, 80, { 1, 1, 1, 1 })
     elseif e.kind == "goalflash" then
       local k = age / e.dur
       if age % 8 < 4 then
