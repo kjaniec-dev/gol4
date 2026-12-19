@@ -92,22 +92,34 @@ end
 -- Same dead zone and clamps, a faster horizontal follow (src/data/feel.lua
 -- CAM_MAX_X) so shots and long passes stay on screen, and a small look-ahead
 -- along the controlled player's facing so you see where you are going.
-function camera.follow_match(cam, target, face)
-  local feel = require("src.data.feel")
+-- Profiles: CAM_EASE closes only 1/N of the overflow per tick (no snapping).
+-- `keep` (optional) is an entity that must stay on screen whatever is followed.
+camera.KEEP_X = 104 -- px from the view centre
+function camera.follow_match(cam, target, face, tune, keep)
   local balldata = require("src.data.ball")
   cam.px, cam.py = cam.x, cam.y
   local tx = target.x
   if face then
     local fdx = balldata.face_dir(face)
-    tx = tx + fdx * feel.CAM_LOOKAHEAD * fx.SCALE
+    tx = tx + fdx * tune.CAM_LOOKAHEAD * fx.SCALE
   end
   local sx, sy = geom.project(tx, target.y, cam)
   local ox = overflow(fx.sub(sx, geom.half_w()), fx.from_int(pitch.CAM_DZ_X))
   local oy = overflow(fx.sub(sy, geom.half_h()), fx.from_int(pitch.CAM_DZ_Y))
-  local dx = capped(fx.div(ox, geom.scale_at(sy)), feel.CAM_MAX_X)
-  local dy = capped(oy, pitch.CAM_MAX_Y + 1)
+  local dx = fx.div(ox, geom.scale_at(sy))
+  local dy = oy
+  if tune.CAM_EASE > 1 then
+    dx, dy = fx.div(dx, fx.from_int(tune.CAM_EASE)), fx.div(dy, fx.from_int(tune.CAM_EASE))
+  end
+  dx = capped(dx, tune.CAM_MAX_X)
+  dy = capped(dy, pitch.CAM_MAX_Y + 1)
   cam.x = fx.add(cam.x, dx)
   cam.y = fx.add(cam.y, dy)
+  if keep then
+    local m = fx.from_int(camera.KEEP_X)
+    local want = fx.clamp(cam.x, keep.x - m, keep.x + m)
+    cam.x = cam.x + capped(want - cam.x, tune.CAM_MAX_X)
+  end
   return clamp_cam(cam)
 end
 

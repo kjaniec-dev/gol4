@@ -168,8 +168,15 @@ return {
       _G.love = stub
       require("main")
       stub.load({})
-      stub.update(1.1) -- boot splash -> match scene
+      stub.update(1.1) -- boot splash -> match setup
+      down["return"] = true
+      stub.keypressed("return", "return", false)
+      stub.update(1 / 60) -- START on the setup screen -> match scene
       local match = require("src.scenes.match")
+      stub.update(1 / 60)
+      T.ok(not match.world().paused, "the START that began the match does not pause it")
+      down["return"] = false
+      stub.update(1 / 60)
       down["z"] = true
       stub.keypressed("z", "z", false)
       down["z"] = false

@@ -3,6 +3,7 @@
 -- positions, exact integer square roots); no love, no floats in decisions that
 -- reach the canonical state beyond IEEE-exact integer arithmetic.
 --
+-- Tuning comes from world.tune (src/data/profiles.lua).
 -- Design (src/data/feel.lua, evidence class DESIGN -- not parity):
 --   * the held direction chooses the pass receiver (cone + distance + open
 --     lane); no direction = facing. Nobody in the cone = pass into space;
@@ -13,7 +14,6 @@
 --   * the receiver runs to the closest reachable point on the ball's path.
 
 local fx = require("src.sim.fixed")
-local feel = require("src.data.feel")
 local balldata = require("src.data.ball")
 local pitch = require("src.data.pitch")
 local md = require("src.data.match")
@@ -64,11 +64,11 @@ end
 -- Ground-pass launch speed (Q8.8) so a rolling ball covers `d` (Q8.8) and
 -- arrives at ARRIVE_SPEED: v0^2 = arrive^2 + 2 * friction * d. With friction in
 -- Q8.8 px/tick^2 the Q16.16 product 2*f*d is exact.
-function play.pass_speed(d)
-  local a = feel.ARRIVE_SPEED
+function play.pass_speed(d, tune)
+  local a = tune.ARRIVE_SPEED
   local v = isqrt(a * a + 2 * balldata.ROLL_FRICTION * d)
-  if v < feel.PASS_SPEED_MIN then v = feel.PASS_SPEED_MIN end
-  if v > feel.PASS_SPEED_MAX then v = feel.PASS_SPEED_MAX end
+  if v < tune.PASS_SPEED_MIN then v = tune.PASS_SPEED_MIN end
+  if v > tune.PASS_SPEED_MAX then v = tune.PASS_SPEED_MAX end
   return v
 end
 
@@ -81,7 +81,7 @@ local function lane_blocked(world, team, ax, ay, bx, by)
   local vx, vy = bx - ax, by - ay
   local l2 = vx * vx + vy * vy
   if l2 == 0 then return false end
-  local w = feel.PASS_LANE_WIDTH * S
+  local w = world.tune.PASS_LANE_WIDTH * S
   for _, o in ipairs(world.players) do
     if o.team ~= team and o.team ~= 0 and not incapacitated(o) then
       local ox, oy = o.x - ax, o.y - ay
@@ -99,9 +99,9 @@ end
 play.lane_blocked = lane_blocked
 
 -- Where a teammate will be after the pass travels (lead on its velocity).
-local function lead_point(q, d)
-  local t = math.floor(fx.to_int(d) / feel.LEAD_DIV)
-  if t > feel.LEAD_MAX then t = feel.LEAD_MAX end
+local function lead_point(q, d, tune)
+  local t = math.floor(fx.to_int(d) / tune.LEAD_DIV)
+  if t > tune.LEAD_MAX then t = tune.LEAD_MAX end
   return q.x + q.vx * t, q.y + q.vy * t
 end
 
@@ -109,19 +109,20 @@ end
 -- Returns the teammate (or nil) and its score. Deterministic: id-ascending,
 -- strict > on score.
 function play.pick_receiver(world, p, dx, dy)
+  local tune = world.tune
   local ux, uy = play.unit8(dx, dy)
   local best, best_score = nil, nil
   for _, q in ipairs(world.players) do
     if q.team == p.team and q.id ~= p.id and not q.is_gk and not incapacitated(q) then
       local vx, vy = q.x - p.x, q.y - p.y
       local d = play.len(vx, vy)
-      if d >= feel.PASS_MIN * S and d <= feel.PASS_MAX * S then
+      if d >= tune.PASS_MIN * S and d <= tune.PASS_MAX * S then
         local cos_q = tdiv(vx * ux + vy * uy, d) -- Q8.8 cosine
-        if cos_q >= feel.PASS_CONE_COS then
-          local score = cos_q - tdiv(fx.to_int(d) * feel.PASS_DIST_WEIGHT, 5)
-          local lx, ly = lead_point(q, d)
+        if cos_q >= tune.PASS_CONE_COS then
+          local score = cos_q - tdiv(fx.to_int(d) * tune.PASS_DIST_WEIGHT, 5)
+          local lx, ly = lead_point(q, d, tune)
           if lane_blocked(world, p.team, p.x, p.y, lx, ly) then
-            score = score - feel.PASS_LANE_PENALTY
+            score = score - tune.PASS_LANE_PENALTY
           end
           if not best or score > best_score then best, best_score = q, score end
         end
@@ -148,6 +149,7 @@ end
 -- Returns { vx, vy, to } -- the ball velocity (Q8.8) and the receiver id (0 =
 -- nobody runs onto it).
 function play.plan_pass(world, p, dx, dy, target)
+  local tune = world.tune
   local q = target
   if not q then
     if dx == 0 and dy == 0 then dx, dy = balldata.face_dir(p.face) end
@@ -157,23 +159,23 @@ function play.plan_pass(world, p, dx, dy, target)
   local ox, oy = b.x, b.y
   if q then
     local d = play.len(q.x - ox, q.y - oy)
-    local tx, ty = lead_point(q, d)
+    local tx, ty = lead_point(q, d, tune)
     tx = fx.clamp(tx, fx.from_int(pitch.PLAY_X0 + 4), fx.from_int(pitch.PLAY_X1 - 4))
     ty = fx.clamp(ty, fx.from_int(pitch.PLAY_Y0 + 4), fx.from_int(pitch.PLAY_Y1 - 4))
     local dd = play.len(tx - ox, ty - oy)
-    local vx, vy = play.scale_to(tx - ox, ty - oy, play.pass_speed(dd))
+    local vx, vy = play.scale_to(tx - ox, ty - oy, play.pass_speed(dd, tune))
     if vx == 0 and vy == 0 then
-      vx, vy = play.scale_to(q.x - ox, q.y - oy, feel.PASS_SPEED_MIN)
+      vx, vy = play.scale_to(q.x - ox, q.y - oy, tune.PASS_SPEED_MIN)
     end
     return { vx = vx, vy = vy, to = q.id }
   end
   -- Into space along the held direction.
   local ux, uy = play.unit8(dx, dy)
-  local len = feel.SPACE_PASS * S
-  local vx, vy = play.scale_to(ux, uy, play.pass_speed(len))
-  local lx = ox + tdiv(ux * feel.SPACE_PASS, 1)
-  local ly = oy + tdiv(uy * feel.SPACE_PASS, 1)
-  local r = runner_for(world, p, lx, ly, feel.SPACE_RECEIVER)
+  local len = tune.SPACE_PASS * S
+  local vx, vy = play.scale_to(ux, uy, play.pass_speed(len, tune))
+  local lx = ox + tdiv(ux * tune.SPACE_PASS, 1)
+  local ly = oy + tdiv(uy * tune.SPACE_PASS, 1)
+  local r = runner_for(world, p, lx, ly, tune.SPACE_RECEIVER)
   return { vx = vx, vy = vy, to = r and r.id or 0 }
 end
 
@@ -181,10 +183,11 @@ end
 -- 0 = away from the keeper. Returns vx, vy, vz (Q8.8). Consumes one seeded RNG
 -- draw (deterministic order: only when a shot is actually taken).
 function play.plan_shot(world, p, aim_dy, goal_x, running)
+  local tune = world.tune
   local b = world.ball
   local gx = fx.from_int(goal_x)
-  local top = md.MOUTH_Y0 + feel.SHOT_POST_IN
-  local bot = md.MOUTH_Y1 - feel.SHOT_POST_IN
+  local top = md.MOUTH_Y0 + tune.SHOT_POST_IN
+  local bot = md.MOUTH_Y1 - tune.SHOT_POST_IN
   local ty
   if aim_dy < 0 then
     ty = top
@@ -196,17 +199,24 @@ function play.plan_shot(world, p, aim_dy, goal_x, running)
     for _, q in ipairs(world.players) do
       if q.is_gk and q.team ~= p.team then gk = q end
     end
-    if gk and gk.y > fx.from_int(pitch.CENTER_Y) then ty = top
+    if gk and tune.SMART_AIM then
+      local function miss(post) -- keeper's distance from the shot line (Q8.8)
+        local vx, vy = gx - b.x, fx.from_int(post) - b.y
+        local cross = (gk.x - b.x) * vy - (gk.y - b.y) * vx
+        return math.floor(math.abs(cross) / math.max(1, play.len(vx, vy)))
+      end
+      ty = (miss(top) >= miss(bot)) and top or bot
+    elseif gk and gk.y > fx.from_int(pitch.CENTER_Y) then ty = top
     elseif gk and gk.y < fx.from_int(pitch.CENTER_Y) then ty = bot
     else ty = (b.y > fx.from_int(pitch.CENTER_Y)) and top or bot end
   end
   local d = play.len(gx - b.x, fx.from_int(ty) - b.y)
-  local e = math.floor(fx.to_int(d) / feel.SHOT_ERR_DIV)
+  local e = math.floor(fx.to_int(d) / tune.SHOT_ERR_DIV)
   local err = rng.int(world.rng, 2 * e + 1) - e
   local tyf = fx.from_int(ty + err)
-  local spd = running and feel.SHOT_SPEED_RUN or feel.SHOT_SPEED
+  local spd = running and tune.SHOT_SPEED_RUN or tune.SHOT_SPEED
   local vx, vy = play.scale_to(gx - b.x, tyf - b.y, spd)
-  local vz = (d > feel.SHOT_LONG * S) and feel.SHOT_VZ_LONG or feel.SHOT_VZ
+  local vz = (d > tune.SHOT_LONG * S) and tune.SHOT_VZ_LONG or tune.SHOT_VZ
   return vx, vy, vz
 end
 

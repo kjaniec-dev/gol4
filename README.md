@@ -28,7 +28,17 @@ fullscreen, Esc quits. Short button taps are latched so they always reach the
 simulation. Connect gamepads before starting a match: the player count is
 fixed at match start (full hot-plug/multitap handling is G18).
 
-Match controls (G5 gameplay rescue): the ringed player is yours.
+**Before kickoff** (slow-arcade spike) choose the gameplay profile (Classic / Balanced /
+Fast) and the control mode (Auto / Captain): up/down picks a row, left/right changes it,
+Enter starts. To change them later, press **B** at full time or while paused; **A** at full
+time is a rematch with the same settings. Tuning and evidence: `src/data/profiles.lua`,
+`docs/evidence/g5-slow-arcade/README.md`.
+
+In **Captain** mode you keep the captain all match. When a teammate has the ball, **A** calls
+for a pass and **B** tells him to shoot; **A** far from an opponent's ball sends a teammate to
+press.
+
+Match controls (Auto): the ringed player is yours, the white marker is who A would involve.
 - **With the ball:** hold a direction + **A** = pass to the teammate in that
   direction (no-one there: a pass into space for a runner); **B** = shoot (hold
   up/down to aim high/low, otherwise it goes away from the keeper). Double-tap a

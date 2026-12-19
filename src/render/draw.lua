@@ -17,6 +17,11 @@ local balldata = require("src.data.ball")
 local font = require("src.render.font")
 local md = require("src.data.match")
 local fxl = require("src.render.fx")
+local profiles = require("src.data.profiles")
+local matchmod = require("src.sim.match")
+local play = require("src.sim.play")
+local movement = require("src.data.movement")
+local input = require("src.sim.input")
 
 local draw = {}
 
@@ -54,6 +59,49 @@ function draw.boot(elapsed)
   font.printf("BOOTING MATCH", 0, 128, 256, { 0.7, 0.9, 1, 1 })
   local dots = math.floor(elapsed * 4) % 4
   font.printf(string.rep(".", dots), 0, 140, 256, { 1, 1, 1, 1 })
+end
+
+-- Match setup screen (slow-arcade spike).
+local PROFILE_NOTE = {
+  classic = "SLOW. TIME TO THINK.",
+  balanced = "A LITTLE MORE PACE.",
+  fast = "QUICK AND HECTIC.",
+}
+local HELP = {
+  auto = {
+    "YOU CONTROL WHOEVER HAS THE BALL",
+    "BALL: A PASS  B SHOOT",
+    "DEFEND: A NEAR THE BALL TACKLE",
+    "        A FAR AWAY SWITCH PLAYER",
+  },
+  captain = {
+    "YOU ARE THE CAPTAIN ALL MATCH",
+    "BALL: A PASS  B SHOOT",
+    "MATE HAS IT: A PASS TO ME  B SHOOT",
+    "DEFEND: A NEAR TACKLE  FAR PRESS",
+  },
+}
+function draw.setup(sel, row)
+  local gold, white, grey, blue = { 1, 0.85, 0.2, 1 }, { 1, 1, 1, 1 }, { 0.6, 0.6, 0.65, 1 }, { 0.7, 0.9, 1, 1 }
+  love.graphics.setColor(0.05, 0.05, 0.1)
+  love.graphics.rectangle("fill", 0, 0, 256, 240)
+  font.printf("STREET CUP", 0, 20, 256, gold)
+  local function option(y, id, label, value)
+    local on = row == id
+    font.print(label, 28, y, on and white or grey)
+    font.printf(on and ("< " .. value .. " >") or value, 108, y, 120, on and gold or white)
+    if on then font.print(">", 16, y, gold) end
+  end
+  option(56, "profile", "GAMEPLAY", profiles.LABEL[sel.profile])
+  font.printf(PROFILE_NOTE[sel.profile], 108, 68, 120, blue)
+  option(88, "control", "CONTROL", profiles.CONTROL_LABEL[sel.control])
+  local on = row == "start"
+  font.printf(on and "> START MATCH" or "START MATCH", 0, 112, 256, on and gold or white)
+  for i, line in ipairs(HELP[sel.control]) do
+    font.print(line, 14, 138 + (i - 1) * 12, i == 1 and blue or white)
+  end
+  font.print("DOUBLE-TAP A DIRECTION TO SPRINT", 14, 190, white)
+  font.printf("Z: A   X: B   ENTER: START", 0, 218, 256, grey)
 end
 
 local function interp(prev, cur, alpha)
@@ -162,6 +210,56 @@ local function draw_controlled_marker(world, cam, alpha)
   love.graphics.polygon("fill", x - 3, top, x + 3, top, x, top + 3)
 end
 
+-- Who would the A button involve right now? With the ball: the pass receiver for
+-- the held direction. Without it in AUTO: the manual-switch target (only when A
+-- would switch, not tackle). Captain mode: the teammate on the ball. Pure.
+function draw.action_target(world)
+  local m, b = world.match, world.ball
+  if not m or m.phase ~= md.PHASE.PLAY then return nil end
+  local c = world.players[world.controlled]
+  if b.owner == c.id then
+    local dx, dy = movement.dir_from_mask(c.mask, input)
+    if dx == 0 and dy == 0 then dx, dy = balldata.face_dir(c.face) end
+    return (play.pick_receiver(world, c, dx, dy))
+  end
+  if matchmod.is_captain(world) then
+    local o = b.owner ~= 0 and world.players[b.owner]
+    return o and o.team == 1 and o or nil
+  end
+  if b.owner ~= 0 and world.players[b.owner].team == 2 then
+    local o = world.players[b.owner]
+    local near = balldata.radius2(md.SLIDE_TRIGGER)
+    if balldata.dist2(b.x, b.y, c.x, c.y) > near and balldata.dist2(o.x, o.y, c.x, c.y) > near then
+      return matchmod.switch_target(world)
+    end
+  end
+  return nil
+end
+
+-- Small white chevron over the A-button target, and an edge arrow when the
+-- controlled player or the ball is off screen.
+local function draw_readability(world, cam, alpha)
+  if not world.match then return end
+  local t = draw.action_target(world)
+  if t then
+    local x, y = draw.player_screen_pos(t, cam, alpha)
+    local top = y - sprites.H - 4
+    love.graphics.setColor(1, 1, 1, 0.85)
+    love.graphics.polygon("line", x - 3, top, x + 3, top, x, top + 3)
+  end
+  local function edge(x, y, r, g, bl)
+    if x >= 0 and x <= pitch.VIEW_W then return end
+    local ex, s = (x < 0) and 4 or pitch.VIEW_W - 4, (x < 0) and 1 or -1
+    local ey = math.max(20, math.min(pitch.VIEW_H - 20, y))
+    love.graphics.setColor(r, g, bl, 1)
+    love.graphics.polygon("fill", ex, ey, ex + 5 * s, ey - 4, ex + 5 * s, ey + 4)
+  end
+  local bx, by = draw.ball_screen_pos(world.ball, cam, alpha)
+  edge(bx, by, 1, 1, 1)
+  local px, py = draw.player_screen_pos(world.players[world.controlled], cam, alpha)
+  edge(px, py, 1, 0.85, 0.2)
+end
+
 -- One HUD player card: name, number + position, controller marker ("1" / "C").
 -- Names are truncated to 7 chars so two cards fit a panel without touching.
 local function player_card(p, x, y, marker, color)
@@ -199,6 +297,14 @@ local function minimap(world, x, y, w, h)
   by = math.max(y + 1, math.min(y + h - 2, by))
   love.graphics.setColor(1, 1, 1, 1)
   love.graphics.rectangle("fill", bx - 1, by - 1, 3, 3)
+end
+
+-- "CLASSIC / AUTO" from the canonical match codes. Pure.
+function draw.mode_label(m)
+  local p, c
+  for name, code in pairs(profiles.CODE) do if code == m.profile then p = name end end
+  for name, code in pairs(profiles.CONTROL) do if code == m.control_mode then c = name end end
+  return profiles.LABEL[p] .. " / " .. profiles.CONTROL_LABEL[c]
 end
 
 local function clock_str(clock)
@@ -252,6 +358,8 @@ local function draw_match_hud(world, debug)
   -- team labels above the panels
   font.print(t1.short, 5, y - 10, white)
   font.print_right(t2.short, 251, y - 10, white)
+  -- active profile / control mode, quiet between the team labels
+  font.printf(draw.mode_label(m), 0, y - 10, pitch.VIEW_W, { 1, 1, 1, 0.55 })
 
   -- GOAL! replaces the HUD band (documented original character, S21 frame 06).
   if m.phase == md.PHASE.GOAL then
@@ -294,11 +402,11 @@ local function draw_match_hud(world, debug)
       { "FULL TIME", { 1, 0.85, 0.2, 1 } },
       { t1.short .. " " .. m.score[1] .. " - " .. m.score[2] .. " " .. t2.short, white },
       { res, { 1, 0.85, 0.2, 1 } },
-      { "A: REMATCH", { 0.7, 0.9, 1, 1 } },
+      { "A REMATCH  B SETUP", { 0.7, 0.9, 1, 1 } },
     })
   end
   if world.paused then
-    banner("PAUSED", { 1, 1, 1, 1 })
+    banner("PAUSED   B SETUP", { 1, 1, 1, 1 })
   end
   if debug then
     font.print("T" .. world.tick .. " C" .. world.controlled, 5, y + 44, { 0.5, 1, 0.5, 1 })
@@ -361,6 +469,7 @@ function draw.match(world, alpha)
   end
   fxl.draw_over(world, cam)
   draw_controlled_marker(world, cam, a)
+  draw_readability(world, cam, a)
   love.graphics.pop()
   draw_hud(world, cam)
 end

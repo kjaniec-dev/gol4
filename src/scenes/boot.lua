@@ -1,4 +1,4 @@
--- Boot scene: brief splash, then the placeholder match. Presentation timing
+-- Boot scene: brief splash, then the match setup screen. Presentation timing
 -- only (render clock); the simulation clock starts with the match scene.
 local draw = require("src.render.draw")
 
@@ -13,7 +13,7 @@ end
 function boot.update(dt)
   elapsed = elapsed + dt
   if elapsed >= 1.0 then
-    return "match"
+    return "setup"
   end
   return nil
 end

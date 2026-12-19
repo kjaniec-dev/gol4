@@ -16,7 +16,7 @@ local roster = require("src.data.roster")
 local ballmod = require("src.sim.ball")
 local movement = require("src.data.movement")
 local input = require("src.sim.input")
-local feel = require("src.data.feel")
+local profiles = require("src.data.profiles")
 
 local match = {}
 
@@ -78,6 +78,11 @@ function match.setup(world, opts)
     -- G5 rescue: the live pass (receiver id, kick tick, direction bits held at
     -- the kick). Canonical: drives reception runs, reach and control.
     pass_to = 0, pass_tick = -1000, pass_dir = 0,
+    -- Slow-arcade spike: tempo profile, control mode, captain command (canonical).
+    profile = profiles.CODE[opts.profile or "fast"],
+    control_mode = assert(profiles.CONTROL[opts.control or "auto"],
+      "unknown control mode: " .. tostring(opts.control)),
+    cmd = md.CMD.NONE, cmd_tick = -1000,
     attack = { [1] = 1, [2] = -1 },
     teams = { t1, t2 },
   }
@@ -110,6 +115,7 @@ function match.setup(world, opts)
         down_timer = 0, getup_timer = 0,
         slide_timer = 0, -- F-07 active human slide window (canonical)
         dive_timer = 0, -- review R1: keeper dive (canonical)
+        burst = 0, -- slow-arcade spike: burst ticks spent (canonical)
       }
     end
   end
@@ -140,6 +146,7 @@ function match.begin_kickoff(world, kick_team)
     p.ai_mask, p.ai_rel, p.ai_hold, p.ai_action = 0, 0, 0, 0
     p.ai_tackle, p.ai_gait, p.ai_intent = -1000, movement.GAIT_IDLE, 0 -- F-08: clean AI state
     p.ai_target = 0
+    p.burst = 0
     p.face = (p.attack_dir > 0) and 0 or 4
     -- kicking captain starts at the centre with the ball
     if p.id == captain_id(kick_team) then
@@ -158,6 +165,7 @@ function match.begin_kickoff(world, kick_team)
   m.kick_team = kick_team
   m.restart_taker = captain_id(kick_team)
   m.pass_to, m.pass_tick, m.pass_dir = 0, -1000, 0
+  m.cmd, m.cmd_tick = md.CMD.NONE, -1000
   world.controlled = captain_id(1)
 end
 
@@ -183,8 +191,13 @@ end
 --   4. a knocked-down controlled player hands over at once;
 --   5. otherwise only to a CLEARLY closer teammate, never when you are already
 --      close to the ball, and much more reluctantly while you are steering.
+-- Captain control mode never switches: the captain stays under human control.
+-- Profiles with STRICT_CONTROL never take a steering player away either: while a
+-- direction is held only rules 1, 2 and 4 (and the A button) move control.
 function match.switch(world)
+  if match.is_captain(world) then return end
   local m = world.match
+  local tune = world.tune
   local b = world.ball
   local cur = world.players[world.controlled]
   if b.owner ~= 0 then
@@ -208,7 +221,14 @@ function match.switch(world)
     if b.owner == 0 and b.state == balldata.STATE.FLY and b.last_touch == world.controlled then
       return
     end
-    if (world.tick - m.switch_tick) < feel.SWITCH_COOLDOWN then return end
+    if (world.tick - m.switch_tick) < tune.SWITCH_COOLDOWN then return end
+  end
+  local dx, dy = movement.dir_from_mask(cur and cur.mask or 0, input)
+  local driving = cur and movement.octant(dx, dy) >= 0
+  if tune.STRICT_CONTROL and not down then
+    -- cur.mask is last tick's input; also read the stick as it is right now
+    local ndx, ndy = movement.dir_from_mask(world._ctrl_prev[1], input)
+    if driving or movement.octant(ndx, ndy) >= 0 then return end
   end
   local best, best_d2 = nearest_field(world, 1, b.x, b.y, nil)
   if not best or best.id == world.controlled then return end
@@ -217,19 +237,17 @@ function match.switch(world)
     return
   end
   local cur_d2 = cur and ballmod.dist2(cur.x, cur.y, b.x, b.y) or math.huge
-  if cur_d2 <= ballmod.radius2(feel.SWITCH_KEEP) then return end
-  local dx, dy = movement.dir_from_mask(cur and cur.mask or 0, input)
-  local driving = cur and movement.octant(dx, dy) >= 0
-  local ratio = driving and feel.SWITCH_DRIVE_RATIO or feel.SWITCH_RATIO
+  if cur_d2 <= ballmod.radius2(tune.SWITCH_KEEP) then return end
+  local ratio = driving and tune.SWITCH_DRIVE_RATIO or tune.SWITCH_RATIO
   if b.owner ~= 0 then
     -- Opponent on the ball: keep the defender you are using unless the
     -- carrier has got past them (toward our goal) or they are far out of the
     -- play, and hand over only to a teammate who is goal-side of the carrier.
     local carrier = world.players[b.owner]
     local dir = attack_dir(world, 1)
-    local margin = fx.from_int(feel.SWITCH_BEATEN)
+    local margin = fx.from_int(tune.SWITCH_BEATEN)
     local beaten = (cur.x - carrier.x) * dir > margin
-    if not beaten and cur_d2 <= ballmod.radius2(feel.SWITCH_FAR_DEF) then return end
+    if not beaten and cur_d2 <= ballmod.radius2(tune.SWITCH_FAR_DEF) then return end
     if (best.x - carrier.x) * dir > fx.from_int(8) then return end
   end
   if best_d2 * ratio < cur_d2 then
@@ -241,19 +259,68 @@ end
 -- ball out of kick reach). Moves control to the teammate nearest the ball when
 -- that teammate is clearly closer; otherwise the press does nothing.
 function match.manual_switch(world)
+  local best = match.switch_target(world)
+  if best then match.set_controlled(world, best.id) end
+end
+
+-- Who a manual switch would go to right now, or nil. Pure (the renderer marks
+-- this player, so the switch is never a surprise).
+function match.switch_target(world)
+  local tune = world.tune
   local b = world.ball
   local cur = world.players[world.controlled]
-  if not cur or cur.team ~= 1 then return end
+  if not cur or cur.team ~= 1 then return nil end
   local best, best_d2 = nearest_field(world, 1, b.x, b.y, cur.id)
-  if not best then return end
+  if not best then return nil end
   local cur_d2 = ballmod.dist2(cur.x, cur.y, b.x, b.y)
-  local gain = feel.MANUAL_SWITCH_GAIN * fx.SCALE
+  local gain = tune.MANUAL_SWITCH_GAIN * fx.SCALE
   -- best_d + gain < cur_d  <=>  (best_d + gain)^2 < cur_d^2 (all non-negative)
   local bd = math.floor(math.sqrt(best_d2))
   while bd * bd > best_d2 do bd = bd - 1 end
   while (bd + 1) * (bd + 1) <= best_d2 do bd = bd + 1 end
-  if (bd + gain) * (bd + gain) < cur_d2 then
-    match.set_controlled(world, best.id)
+  if (bd + gain) * (bd + gain) < cur_d2 then return best end
+  return nil
+end
+
+-- ---------------------------------------------------------------------------
+-- Captain mode (slow-arcade spike): the human keeps the captain and talks to
+-- the AI teammates with the same two buttons. The AI carries commands out
+-- through its normal action path (src/sim/ai.lua), so it gets no extra powers.
+function match.is_captain(world)
+  return world.match ~= nil and world.match.control_mode == profiles.CONTROL.captain
+end
+
+function match.command(world, cmd)
+  if not match.is_captain(world) then return end
+  world.match.cmd, world.match.cmd_tick = cmd, world.tick
+end
+
+-- A pass from the human's team is rolling to somebody other than the human.
+function match.own_pass_live(world)
+  local to = world.match.pass_to
+  return world.ball.owner == 0 and to ~= 0 and to ~= world.controlled
+    and world.players[to].team == 1
+end
+
+-- The active command, or NONE.
+function match.active_command(world)
+  return world.match.cmd
+end
+
+-- Clear a command once it is carried out, pointless or too old.
+function match.expire_command(world)
+  local m, b = world.match, world.ball
+  if m.cmd == md.CMD.NONE then return end
+  local owner = b.owner ~= 0 and world.players[b.owner] or nil
+  local done
+  if m.cmd == md.CMD.PRESS then
+    done = owner ~= nil and owner.team == 1
+  else
+    done = (owner ~= nil and (owner.team ~= 1 or owner.id == world.controlled))
+      or (owner == nil and b.lock_tick > m.cmd_tick) -- a teammate has kicked it
+  end
+  if done or (world.tick - m.cmd_tick) >= md.CMD_TICKS then
+    m.cmd, m.cmd_tick = md.CMD.NONE, -1000
   end
 end
 
@@ -337,6 +404,7 @@ local function place_restart(world, kind, team, x, y, taker)
     p.ai_target = 0
   end
   m.pass_to, m.pass_tick, m.pass_dir = 0, -1000, 0
+  m.cmd, m.cmd_tick = md.CMD.NONE, -1000
   ballmod.give(b, taker)
 end
 

@@ -1,0 +1,65 @@
+                                           classic/auto/casual     balanced/auto/casual    fast/auto/casual        classic/auto/good       balanced/auto/good      fast/auto/good          
+avg possession s (you / AI)                4.3 / 4.6               4.1 / 4.9               1.8 / 2.3               3.3 / 4.7               3.3 / 4.3               2.4 / 2.7               
+possessions lost within 1.5 s              18%                     27%                     42%                     26%                     30%                     34%                     
+possessions with >=2 received passes       53%                     51%                     22%                     35%                     40%                     30%                     
+passes / received / intended / cut out     910 / 82% / 80% / 15%   1039 / 76% / 75% / 19%  979 / 64% / 64% / 32%   755 / 78% / 76% / 19%   914 / 78% / 77% / 19%   1152 / 71% / 70% / 25%  
+winning it -> opponent within 24 px, s     0.58                    0.60                    0.42                    0.57                    0.57                    0.37                    
+winning it -> first tackle attempt/loss, s 3.48                    3.80                    1.33                    2.95                    2.87                    1.08                    
+control switches / min                     27.9                    34.5                    42.0                    25.5                    29.7                    42.5                    
+  while a direction is held / min          12.2                    17.4                    30.3                    10.3                    13.1                    29.7                    
+  ... not caused by you or possession      0.0                     0.0                     9.4                     0.0                     0.0                     10.1                    
+attacking opportunities / match (you / AI) 16.8 / 12.1             9.0 / 19.9              0.3 / 53.7              20.6 / 10.8             20.9 / 11.1             11.3 / 38.5             
+shots / match (you / AI)                   6.3 / 8.9               4.2 / 17.6              0.3 / 21.7              13.8 / 4.8              11.1 / 6.8              2.5 / 22.8              
+goals / match (you / AI)                   3.5 / 2.7               1.3 / 2.8               0.2 / 5.1               4.1 / 1.3               3.9 / 1.2               0.4 / 5.3               
+shot conversion (you / AI)                 55% / 30%               30% / 16%               67% / 23%               30% / 28%               35% / 17%               17% / 23%               
+your ball time share                       34%                     30%                     27%                     26%                     29%                     28%                     
+mean controlled speed px/tick              1.14                    1.30                    1.30                    1.20                    1.34                    1.37                    
+camera travel px/s                         31.1                    37.7                    45.8                    28.8                    35.2                    52.0                    
+== classic / auto / casual, seeds 1-12 == 4-1 4-3 3-2 2-2 4-3 3-3 3-3 3-2 4-4 3-3 5-3 4-3
+== balanced / auto / casual, seeds 1-12 == 0-2 0-4 3-4 1-1 0-1 0-2 2-3 3-1 2-7 3-2 0-1 1-6
+== fast / auto / casual, seeds 1-12 == 0-3 0-3 0-3 0-6 0-4 0-6 0-7 1-6 1-6 0-7 0-6 0-4
+== classic / auto / good, seeds 1-12 == 3-4 6-0 2-1 3-0 5-2 4-1 7-2 0-1 2-2 6-3 7-0 4-0
+== balanced / auto / good, seeds 1-12 == 3-0 8-1 3-2 5-2 5-1 4-1 4-1 3-3 5-0 3-1 3-2 1-0
+== fast / auto / good, seeds 1-12 == 0-6 1-6 0-5 0-7 0-3 0-5 0-7 0-7 0-5 1-5 2-2 1-5
+                                           classic/captain/casual  balanced/captain/casual fast/captain/casual     classic/captain/good    classic/auto/team:22    
+avg possession s (you / AI)                5.8 / 5.2               3.8 / 3.8               2.2 / 2.1               5.2 / 4.4               3.5 / 4.7               
+possessions lost within 1.5 s              17%                     37%                     42%                     15%                     11%                     
+possessions with >=2 received passes       64%                     51%                     31%                     51%                     40%                     
+passes / received / intended / cut out     1476 / 84% / 81% / 10%  1571 / 80% / 79% / 15%  1582 / 72% / 71% / 25%  1364 / 85% / 83% / 9%   878 / 70% / 68% / 25%   
+winning it -> opponent within 24 px, s     0.40                    0.40                    0.32                    0.62                    0.28                    
+winning it -> first tackle attempt/loss, s 3.92                    2.75                    1.23                    3.52                    2.52                    
+control switches / min                     0.0                     0.0                     0.0                     0.0                     26.0                    
+  while a direction is held / min          0.0                     0.0                     0.0                     0.0                     14.1                    
+  ... not caused by you or possession      0.0                     0.0                     0.0                     0.0                     0.0                     
+attacking opportunities / match (you / AI) 12.3 / 15.0             11.9 / 25.2             15.3 / 49.8             16.8 / 13.3             10.2 / 25.8             
+shots / match (you / AI)                   7.5 / 9.5               7.3 / 19.4              10.6 / 38.9             11.0 / 5.3              9.6 / 17.9              
+goals / match (you / AI)                   3.1 / 2.0               3.1 / 1.8               0.8 / 8.8               4.0 / 1.1               0.1 / 8.7               
+shot conversion (you / AI)                 41% / 21%               43% / 9%                7% / 22%                36% / 21%               1% / 48%                
+your ball time share                       11%                     11%                     9%                      17%                     20%                     
+mean controlled speed px/tick              1.28                    1.40                    1.66                    1.18                    1.21                    
+camera travel px/s                         27.2                    34.0                    56.6                    27.6                    36.1                    
+== classic / captain / casual, seeds 1-12 == 4-3 3-3 2-3 3-1 6-1 3-0 3-2 3-1 3-4 3-2 3-3 1-1
+== balanced / captain / casual, seeds 1-12 == 1-1 1-1 1-3 6-2 4-2 1-1 3-2 1-1 6-4 3-3 6-1 4-1
+== fast / captain / casual, seeds 1-12 == 1-8 1-12 0-6 3-11 0-13 0-9 0-8 2-6 0-7 0-7 0-12 2-6
+== classic / captain / good, seeds 1-12 == 1-1 4-1 8-1 5-1 4-4 2-0 2-1 4-0 3-1 5-1 5-1 5-1
+== classic / auto / team:22, seeds 1-12 == 0-11 0-12 0-8 0-12 0-8 0-9 1-4 0-10 0-6 0-12 0-3 0-9
+                                           classic/auto/solo:9     balanced/auto/solo:9    fast/auto/solo:9        
+avg possession s (you / AI)                1.6 / 2.7               1.7 / 2.7               1.0 / 1.6               
+possessions lost within 1.5 s              49%                     49%                     78%                     
+possessions with >=2 received passes       0%                      0%                      0%                      
+passes / received / intended / cut out     71 / 89% / 86% / 11%    89 / 90% / 88% / 9%     241 / 98% / 97% / 2%    
+winning it -> opponent within 24 px, s     0.45                    0.50                    0.35                    
+winning it -> first tackle attempt/loss, s 1.25                    1.35                    0.55                    
+control switches / min                     25.8                    26.9                    48.0                    
+  while a direction is held / min          12.7                    14.6                    38.2                    
+  ... not caused by you or possession      0.0                     0.0                     9.6                     
+attacking opportunities / match (you / AI) 12.8 / 38.4             10.6 / 39.8             9.2 / 84.7              
+shots / match (you / AI)                   1.3 / 20.3              1.3 / 28.2              5.0 / 63.5              
+goals / match (you / AI)                   1.4 / 6.4               1.1 / 4.8               4.7 / 22.3              
+shot conversion (you / AI)                 106% / 32%              87% / 17%               93% / 35%               
+your ball time share                       35%                     36%                     38%                     
+mean controlled speed px/tick              1.10                    1.24                    1.23                    
+camera travel px/s                         27.0                    35.1                    58.1                    
+== classic / auto / solo:9, seeds 1-12 == 2-5 2-6 0-7 2-7 0-9 1-7 2-7 1-7 1-7 3-5 2-4 1-6
+== balanced / auto / solo:9, seeds 1-12 == 0-3 0-9 1-2 2-4 2-9 1-2 1-2 0-10 1-0 3-5 2-5 0-6
+== fast / auto / solo:9, seeds 1-12 == 1-30 5-21 6-23 4-26 3-19 5-20 1-27 8-18 0-30 14-8 5-23 4-22

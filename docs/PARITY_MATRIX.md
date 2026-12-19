@@ -24,6 +24,11 @@ Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awai
 > They do not upgrade any row below to VERIFIED. Tuning: `src/data/feel.lua`;
 > evidence and before/after numbers: `docs/evidence/g5-rescue/README.md`. Training
 > mode (G1–G4) is byte-identical.
+>
+> **G5 slow-arcade spike (spike/g5-slow-arcade, DESIGN, not parity).** Three tempo
+> profiles (Classic / Balanced / Fast = the rescue, unchanged) and two control modes
+> (Auto / Captain). No value here is a reference measurement and no row below changes.
+> Tuning: `src/data/profiles.lua`; evidence: `docs/evidence/g5-slow-arcade/README.md`.
 
 ## 1. Modes & screen flow
 
