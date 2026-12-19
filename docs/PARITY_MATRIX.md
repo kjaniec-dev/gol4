@@ -16,6 +16,15 @@ milestone, and verification status. This is the single source of truth for parit
 
 Status legend: `Not started` → `Provisional` → `Verified` (or `Blocked` awaiting measurement).
 
+> **G5 gameplay rescue (spike/g5-opus-gameplay-rescue, DESIGN, not parity).** The match
+> layer carries owner-requested playability changes: directed passing + reception,
+> sticky dribble, aimed shots, keeper reaction/dive, the switching policy + manual
+> switch, the reworked AI shape/support/pressure, feedback FX/SFX and ORIGINAL team
+> identities. They are classified **DESIGN**: product decisions, not measurements.
+> They do not upgrade any row below to VERIFIED. Tuning: `src/data/feel.lua`;
+> evidence and before/after numbers: `docs/evidence/g5-rescue/README.md`. Training
+> mode (G1–G4) is byte-identical.
+
 ## 1. Modes & screen flow
 
 | ID | Feature | Evidence | Class | Conf. | Milestone | Verification |

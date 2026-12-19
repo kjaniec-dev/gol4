@@ -1,7 +1,6 @@
--- Player schema + minimal placeholder Nekketsu roster (G1).
--- Names follow the documented roster (AT-02); ALL attribute values below are
--- PROVISIONAL (ESTIMATED) placeholders, pending RAM verification in G13
--- (measurement queue #6, conflict #5). Do not claim parity from these.
+-- Player schema + minimal placeholder roster (G1 data layer).
+-- G5 rescue: ORIGINAL GOL4 placeholder players (no existing game's characters);
+-- attribute values are placeholders. The full roster database is G13.
 
 local attributes = require("src.data.attributes")
 local teams = require("src.data.teams")
@@ -10,17 +9,17 @@ local players = {}
 
 players.list = {
   {
-    id = "kunio", name = "Kunio", team = "nekketsu",
+    id = "mika", name = "Mika", team = "rockets",
     attributes = { power = 7, shoot = 7, defense = 6, run_type = "B" },
     personality = "uncertain",
   },
   {
-    id = "riki", name = "Riki", team = "nekketsu",
+    id = "jojo", name = "Jojo", team = "rockets",
     attributes = { power = 8, shoot = 6, defense = 7, run_type = "B" },
     personality = "stubborn",
   },
   {
-    id = "hiromi", name = "Hiromi", team = "nekketsu",
+    id = "tavi", name = "Tavi", team = "rockets",
     attributes = { power = 5, shoot = 6, defense = 5, run_type = "C" },
     personality = "obedient",
   },

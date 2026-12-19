@@ -22,10 +22,10 @@ return {
     T.ok(not attributes.validate({ power = 1.5, shoot = 7, defense = 6, run_type = "A" }))
     T.ok(not attributes.validate({ power = 7, shoot = 7, defense = 6 }))
   end },
-  { name = "data: placeholder Nekketsu team exists", fn = function()
-    local t = teams.by_id("nekketsu")
+  { name = "data: placeholder (original) team exists", fn = function()
+    local t = teams.by_id("rockets")
     T.ok(t)
-    T.eq(t.name, "Nekketsu")
+    T.eq(t.name, "Riverside Rockets")
     T.ok(teams.validate(t))
     T.ok(not teams.validate({ id = "x" }))
   end },
@@ -36,10 +36,10 @@ return {
       T.ok(ok, tostring(err) .. " for " .. tostring(p.id))
       T.ok(teams.by_id(p.team), "unknown team: " .. tostring(p.team))
     end
-    T.ok(players.by_id("kunio"), "placeholder roster should include Kunio")
+    T.ok(players.by_id("mika"), "placeholder roster should include the captain")
   end },
   { name = "data: players.validate rejects broken entries", fn = function()
-    T.ok(not players.validate({ id = "x", name = "X", team = "nekketsu",
+    T.ok(not players.validate({ id = "x", name = "X", team = "rockets",
       attributes = { power = 1, shoot = 1, defense = 1, run_type = "A" }, personality = "bogus" }))
     T.ok(not players.validate({ id = "x", name = "X", team = "no_such_team",
       attributes = { power = 1, shoot = 1, defense = 1, run_type = "A" }, personality = "obedient" }))

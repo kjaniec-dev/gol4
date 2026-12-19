@@ -1,0 +1,51 @@
+=== GOL4 rescue probe (.) seeds 1,2,3,4,5,6,7,8 ===
+seed 1: 13-4 (tick 18180, phase fulltime)
+seed 2: 12-2 (tick 18333, phase fulltime)
+seed 3: 10-4 (tick 18352, phase fulltime)
+seed 4: 11-2 (tick 18180, phase fulltime)
+seed 5: 9-1 (tick 18274, phase fulltime)
+seed 6: 9-4 (tick 18180, phase fulltime)
+seed 7: 10-3 (tick 18180, phase fulltime)
+seed 8: 12-0 (tick 18180, phase fulltime)
+
+live minutes: 34.3
+
+-- Passing (intentional player: direction held toward a chosen OPEN teammate) --
+passes kicked            597 (17.4 / live min)
+ball left toward intended teammate (<=20 deg)    36.2%
+received by INTENDED teammate                    55.4%
+received by any teammate                         71.9%
+intercepted by opponent                          27.8%
+median ticks to intended reception              18
+intended reception -> shot within 3 s            59.5%
+  ... -> goal                                   48
+
+-- Shooting / scoring --
+team1 shots 342, goals 86 (from shots 86), saved by GK 104  -> conversion  25.1%
+team2 shots 89, goals 20 (from shots 20), saved by GK 3  -> conversion  22.5%
+team1 shots by distance <60/60-100/100-150/150+: 110/207/25/0  goals 65/20/1/0
+team2 shots by distance <60/60-100/100-150/150+: 2/87/0/0  goals 1/19/0/0
+
+-- Steal -> acceleration -> dribble -> attack --
+human steals 511 (tackle presses 920)
+median ticks steal -> >=1.3 px/tick             5
+team still has it / kicked it 2 s after steal    35.8%
+mean progress toward goal in 2 s (px)           60.5
+
+-- Defensive recovery / counterattack --
+losses 173, median regain ticks 98, counter shots (<=5 s of regain) 100
+
+-- Switching --
+switches 39.7 / live min; while driving (not to ball owner)  53.9%; flaps (A->B->A <=45t)  14.5%
+switch reasons: possession 105, pass 618, down 232, auto(opponent ball) 325, auto(loose) 83
+
+-- AI spacing / pressure --
+mean nearest-teammate distance: team1 62.3 px, team2 58.7 px
+mean field players within 40 px of ball 1.97; ticks with >=5 crowding   1.2%
+
+-- Goalkeeper / goal mouth --
+keeper holds 164, mean 50.0 ticks, max 89
+goal-mouth scrambles >=30 ticks (slow loose ball, >=5 within 50px): 0 episodes, 0 ticks
+
+-- Directional intent: hold toward EACH teammate (30-140 px) + A, forked worlds --
+trials 412: intended  50.7% | other teammate  18.7% | opponent  29.6% | out   1.0% | loose   0.0%

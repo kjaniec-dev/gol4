@@ -137,7 +137,7 @@ case("pass: reception is robust across seeds", function()
 end)
 
 -- --- targeted shot ------------------------------------------------------------
-case("shot: a close mostly-horizontal target kicks toward the goal mouth, not 45", function()
+case("shot: a close central shot heads into the goal mouth, not at 45", function()
   local w = live_match(1)
   local p = w.players[1]
   p.x, p.y = fx.from_int(400), fx.from_int(118) -- 6 px below centre, 80 px from goal
@@ -149,7 +149,13 @@ case("shot: a close mostly-horizontal target kicks toward the goal mouth, not 45
   sim.step(w, { input.mask({ "b" }) })
   for _ = 1, 4 do sim.step(w, { 0 }) end
   T.ok(w.ball.vx > 0, "shot travels toward the opponent goal")
-  T.eq(w.ball.vy, 0, "small vertical offset does not produce a 45-degree shot")
+  -- G5 rescue: shots aim inside a post (away from the keeper) rather than at the
+  -- centre, so vy is not 0 -- but the shot must still head into the goal mouth.
+  local b = w.ball
+  local cross = b.y + b.vy * (fx.from_int(pitch.GOAL_R_X) - b.x) / b.vx
+  T.ok(cross >= fx.from_int(md.MOUTH_Y0) and cross <= fx.from_int(md.MOUTH_Y1),
+    "the shot's line crosses inside the goal mouth")
+  T.ok(math.abs(b.vy) < b.vx, "not a 45-degree shot from a central position")
 end)
 
 return cases

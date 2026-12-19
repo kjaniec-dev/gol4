@@ -14,6 +14,8 @@ local mapping = require("src.input.mapping")
 local latch = require("src.input.latch")
 local draw = require("src.render.draw")
 local md = require("src.data.match")
+local fxl = require("src.render.fx")
+local audio = require("src.audio.audio")
 
 local match = {}
 
@@ -28,6 +30,7 @@ local function reset()
   world = sim.new({ match = true, seed = SEED, controllers = 1 })
   edges = latch.new(1)
   acc, alpha = 0, 0
+  fxl.reset()
 end
 
 function match.load()
@@ -41,6 +44,8 @@ function match.update(dt)
     local masks = mapping.sample(devices)
     local snapshot = { masks[1] }
     sim.step(world, latch.consume(edges, snapshot))
+    -- render/audio feedback observes the new state (one-way; never feeds back)
+    for _, cue in ipairs(fxl.observe(world)) do audio.play(cue) end
     acc = acc - DT
   end
   alpha = acc / DT
@@ -48,6 +53,19 @@ end
 
 function match.draw()
   draw.match(world, alpha)
+end
+
+-- Evidence tooling hooks (tools/capture): draw at a fixed interpolation alpha,
+-- and restart the match on another seed. Not used by the game loop.
+function match.draw_at(a)
+  draw.match(world, a)
+end
+
+function match.reseed(seed)
+  world = sim.new({ match = true, seed = seed, controllers = 1 })
+  edges = latch.new(1)
+  acc, alpha = 0, 0
+  fxl.reset()
 end
 
 function match.world()

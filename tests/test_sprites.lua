@@ -18,7 +18,11 @@ return {
       T.ok(sprites.PALETTE[key], "missing palette key " .. key)
     end
   end },
-  { name = "sprites: one kit per local player slot", fn = function()
-    T.eq(#sprites.KITS, 4)
+  { name = "sprites: one kit per local player slot + the two match kits", fn = function()
+    T.eq(#sprites.KITS, 6)
+    for i = 1, 6 do
+      local k = sprites.KITS[i]
+      T.ok(k.j and k.k and k.c, "kit " .. i .. " has shirt/shorts/socks")
+    end
   end },
 }

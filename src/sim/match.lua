@@ -16,6 +16,7 @@ local roster = require("src.data.roster")
 local ballmod = require("src.sim.ball")
 local movement = require("src.data.movement")
 local input = require("src.sim.input")
+local feel = require("src.data.feel")
 
 local match = {}
 
@@ -54,8 +55,8 @@ end
 
 -- Build the 12 match entities + match state. Called by sim.new when opts.match.
 function match.setup(world, opts)
-  local t1 = roster.by_id(opts.team1 or "nekketsu")
-  local t2 = roster.by_id(opts.team2 or "korea")
+  local t1 = roster.by_id(opts.team1 or "rockets")
+  local t2 = roster.by_id(opts.team2 or "hawks")
   assert(t1 and t2, "unknown match team")
   assert(roster.validate(t1) and roster.validate(t2), "invalid match roster")
   world.controllers = opts.controllers or 1
@@ -74,6 +75,9 @@ function match.setup(world, opts)
     last_goal = { team = 0, player = 0, own = false },
     result = 0, pk_hook = false,
     switch_tick = -1000,
+    -- G5 rescue: the live pass (receiver id, kick tick, direction bits held at
+    -- the kick). Canonical: drives reception runs, reach and control.
+    pass_to = 0, pass_tick = -1000, pass_dir = 0,
     attack = { [1] = 1, [2] = -1 },
     teams = { t1, t2 },
   }
@@ -102,6 +106,7 @@ function match.setup(world, opts)
         ai_rel = 0, ai_hold = 0, ai_action = 0,
         ai_tackle = -1000, ai_gait = movement.GAIT_IDLE, -- F-08 (canonical)
         ai_intent = 0, -- F-08 delta: committed AI action kind (canonical)
+        ai_target = 0, -- G5 rescue: forced AI pass receiver (canonical)
         down_timer = 0, getup_timer = 0,
         slide_timer = 0, -- F-07 active human slide window (canonical)
       }
@@ -133,6 +138,7 @@ function match.begin_kickoff(world, kick_team)
     p.down_timer, p.getup_timer, p.slide_timer = 0, 0, 0
     p.ai_mask, p.ai_rel, p.ai_hold, p.ai_action = 0, 0, 0, 0
     p.ai_tackle, p.ai_gait, p.ai_intent = -1000, movement.GAIT_IDLE, 0 -- F-08: clean AI state
+    p.ai_target = 0
     p.face = (p.attack_dir > 0) and 0 or 4
     -- kicking captain starts at the centre with the ball
     if p.id == captain_id(kick_team) then
@@ -150,6 +156,7 @@ function match.begin_kickoff(world, kick_team)
   m.restart, m.restart_team = RS.KICKOFF, kick_team
   m.kick_team = kick_team
   m.restart_taker = captain_id(kick_team)
+  m.pass_to, m.pass_tick, m.pass_dir = 0, -1000, 0
   world.controlled = captain_id(1)
 end
 
@@ -167,12 +174,18 @@ local function nearest_field(world, team, x, y, exclude)
   return best, best_d2
 end
 
--- Controlled-player switching (PROVISIONAL auto-switch; see data/match.lua).
+-- Controlled-player switching (G5 rescue; tuning in src/data/feel.lua).
+-- Priority order:
+--   1. possession: a team-1 field player with the ball is controlled;
+--   2. a live team-1 pass: control is on the receiver (handed over at the kick);
+--   3. never mid-action (pending A/B, committed slide) or while your own shot flies;
+--   4. a knocked-down controlled player hands over at once;
+--   5. otherwise only to a CLEARLY closer teammate, never when you are already
+--      close to the ball, and much more reluctantly while you are steering.
 function match.switch(world)
   local m = world.match
   local b = world.ball
   local cur = world.players[world.controlled]
-  -- Possession follows: a team-1 field player who owns the ball is controlled.
   if b.owner ~= 0 then
     local o = world.players[b.owner]
     if o.team == 1 and not o.is_gk then
@@ -181,34 +194,64 @@ function match.switch(world)
     end
   end
   if cur and cur.team == 1 and b.owner == cur.id then return end
-  -- F-07 stable control during a tackle attempt: never auto-switch while the
-  -- controlled player has a pending A/B intent (inside the combo window) or is
-  -- mid-slide. Possession-follow above still applies (a steal hands control to
-  -- the new owner, which is the desired outcome).
-  if cur and (cur.pend_a >= 0 or cur.pend_b >= 0 or cur.slide_timer > 0) then return end
-  -- F-07 follow-through: keep control on the kicker while their own shot /
-  -- float is AIRBORNE (no loose-ball yank mid-flight). Reception still hands
-  -- control to the receiver via possession-follow above; once the ball lands
-  -- (ROLL), normal loose-ball switching resumes.
-  if b.owner == 0 and b.state == balldata.STATE.FLY and b.last_touch == world.controlled then
-    return
+  if m.pass_to ~= 0 and b.owner == 0 then
+    local r = world.players[m.pass_to]
+    if r and r.team == 1 and not r.is_gk then
+      if world.controlled ~= r.id then match.set_controlled(world, r.id) end
+      return
+    end
   end
-  if (world.tick - m.switch_tick) < md.SWITCH_COOLDOWN then return end
+  local down = cur and (cur.down_timer > 0 or cur.getup_timer > 0)
+  if not down then
+    if cur and (cur.pend_a >= 0 or cur.pend_b >= 0 or cur.slide_timer > 0) then return end
+    if b.owner == 0 and b.state == balldata.STATE.FLY and b.last_touch == world.controlled then
+      return
+    end
+    if (world.tick - m.switch_tick) < feel.SWITCH_COOLDOWN then return end
+  end
   local best, best_d2 = nearest_field(world, 1, b.x, b.y, nil)
   if not best or best.id == world.controlled then return end
+  if down then
+    match.set_controlled(world, best.id)
+    return
+  end
   local cur_d2 = cur and ballmod.dist2(cur.x, cur.y, b.x, b.y) or math.huge
-  -- F-07 drive stickiness: while the human holds a direction on the controlled
-  -- player, control only yields to a teammate under HALF the distance to the
-  -- ball (squared-distance ratio), and the far-yield rule does not apply.
-  -- Building an attack must not cost control.
+  if cur_d2 <= ballmod.radius2(feel.SWITCH_KEEP) then return end
   local dx, dy = movement.dir_from_mask(cur and cur.mask or 0, input)
   local driving = cur and movement.octant(dx, dy) >= 0
-  if driving then
-    if best_d2 * md.SWITCH_DRIVE_RATIO < cur_d2 then
-      match.set_controlled(world, best.id)
-    end
-  elseif best_d2 + ballmod.radius2(md.SWITCH_HYSTERESIS) < cur_d2
-      or cur_d2 > ballmod.radius2(md.SWITCH_FAR) then
+  local ratio = driving and feel.SWITCH_DRIVE_RATIO or feel.SWITCH_RATIO
+  if b.owner ~= 0 then
+    -- Opponent on the ball: keep the defender you are using unless the
+    -- carrier has got past them (toward our goal) or they are far out of the
+    -- play, and hand over only to a teammate who is goal-side of the carrier.
+    local carrier = world.players[b.owner]
+    local dir = attack_dir(world, 1)
+    local margin = fx.from_int(feel.SWITCH_BEATEN)
+    local beaten = (cur.x - carrier.x) * dir > margin
+    if not beaten and cur_d2 <= ballmod.radius2(feel.SWITCH_FAR_DEF) then return end
+    if (best.x - carrier.x) * dir > fx.from_int(8) then return end
+  end
+  if best_d2 * ratio < cur_d2 then
+    match.set_controlled(world, best.id)
+  end
+end
+
+-- G5 rescue: manual switch (A on defence out of tackle reach, or A at a loose
+-- ball out of kick reach). Moves control to the teammate nearest the ball when
+-- that teammate is clearly closer; otherwise the press does nothing.
+function match.manual_switch(world)
+  local b = world.ball
+  local cur = world.players[world.controlled]
+  if not cur or cur.team ~= 1 then return end
+  local best, best_d2 = nearest_field(world, 1, b.x, b.y, cur.id)
+  if not best then return end
+  local cur_d2 = ballmod.dist2(cur.x, cur.y, b.x, b.y)
+  local gain = feel.MANUAL_SWITCH_GAIN * fx.SCALE
+  -- best_d + gain < cur_d  <=>  (best_d + gain)^2 < cur_d^2 (all non-negative)
+  local bd = math.floor(math.sqrt(best_d2))
+  while bd * bd > best_d2 do bd = bd - 1 end
+  while (bd + 1) * (bd + 1) <= best_d2 do bd = bd + 1 end
+  if (bd + gain) * (bd + gain) < cur_d2 then
     match.set_controlled(world, best.id)
   end
 end
@@ -289,7 +332,9 @@ local function place_restart(world, kind, team, x, y, taker)
     p.pend_a, p.pend_b = -1000, -1000
     p.slide_timer = 0 -- F-07: no committed slide survives a set-piece placement
     p.ai_tackle, p.ai_gait, p.ai_intent = -1000, movement.GAIT_IDLE, 0 -- F-08: clean AI state
+    p.ai_target = 0
   end
+  m.pass_to, m.pass_tick, m.pass_dir = 0, -1000, 0
   ballmod.give(b, taker)
 end
 

@@ -23,13 +23,15 @@ return {
   { name = "state: canonical serialization of a known world", fn = function()
     local w = sim.new({ seed = 0, players = 1 })
     sim.step(w, { 0 })
+    -- G5 rescue: format v12 adds the forced AI pass receiver (p.ai_target, inert 0
+    -- in training) and the live-pass block (match only).
     -- G5 F-08 delta: format v11 adds the committed AI action kind (p.ai_intent,
     -- revalidated at resolution; inert 0 in training). v10 added the AI tackle
     -- cooldown (p.ai_tackle), role gait (p.ai_gait) and acquisition grace (ball.settle).
     -- v9 added the active slide window (p.slide, always 0 in training). v8 added the
     -- physical controller input history (ctrl1), formation identity + first-half
     -- kickoff team (match block only).
-    local expected = "gol4-state-v11\n"
+    local expected = "gol4-state-v12\n"
       .. "tick=1\npaused=0\nrng=0\ncontrollers=1\ncontrolled=0\nplayers=1\nctrl1=0\nmatch=0\n"
       .. "p1.x=65536\np1.y=28672\np1.z=0\np1.vx=0\np1.vy=0\np1.vz=0\n"
       .. "p1.face=2\np1.gait=0\np1.state=0\np1.tap_dir=-1\np1.tap_tick=-1000\np1.last_dir=-1000\n"
@@ -37,7 +39,7 @@ return {
       .. "p1.pend_a=-1000\np1.pend_b=-1000\np1.action=0\np1.act_timer=0\n"
       .. "p1.team=0\np1.slot=0\np1.gk=0\np1.power=0\np1.home_x=65536\np1.home_y=28672\np1.atk=0\n"
       .. "p1.ai_mask=0\np1.ai_tx=65536\np1.ai_ty=28672\np1.ai_decide=-1000\n"
-      .. "p1.ai_rel=0\np1.ai_hold=0\np1.ai_action=0\np1.ai_tackle=-1000\np1.ai_gait=0\np1.ai_intent=0\n"
+      .. "p1.ai_rel=0\np1.ai_hold=0\np1.ai_action=0\np1.ai_tackle=-1000\np1.ai_gait=0\np1.ai_intent=0\np1.ai_target=0\n"
       .. "p1.down=0\np1.getup=0\np1.slide=0\n"
       .. "ball.x=65536\nball.y=22528\nball.z=0\nball.vx=0\nball.vy=0\nball.vz=0\n"
       .. "ball.owner=0\nball.state=0\nball.touch=0\nball.lock_player=0\nball.lock_tick=-1000\n"
@@ -50,24 +52,24 @@ return {
   { name = "state: canonical hash golden for known world", fn = function()
     local w = sim.new({ seed = 0, players = 1 })
     sim.step(w, { 0 })
-    -- v11 (G5 F-08 delta): v10 + ai_intent (inert in training).
+    -- v12 (G5 rescue): v11 + ai_target (inert in training).
     -- Independently re-verified with exact-integer Python (FNV-1a-add).
-    T.eq(state.hash(w), "3a3450cd")
+    T.eq(state.hash(w), "99ab01ae")
   end },
-  { name = "state: stripping v11 additions reproduces the v10 hash (G1-G4 unchanged)", fn = function()
+  { name = "state: stripping v12 additions reproduces the v11 hash (G1-G4 unchanged)", fn = function()
     local w = sim.new({ seed = 0, players = 1 })
     sim.step(w, { 0 })
     local s = state.serialize(w)
     local out = {}
     for line in s:gmatch("[^\n]+") do
-      if line == "gol4-state-v11" then
-        out[#out + 1] = "gol4-state-v10"
-      elseif not line:match("^p%d+%.ai_intent=") then
+      if line == "gol4-state-v12" then
+        out[#out + 1] = "gol4-state-v11"
+      elseif not line:match("^p%d+%.ai_target=") then
         out[#out + 1] = line
       end
     end
-    local v10 = table.concat(out, "\n") .. "\n"
-    T.eq(state.hash_hex(v10), "68fbc255", "v10 behavior must be byte-identical under v11")
+    local v11 = table.concat(out, "\n") .. "\n"
+    T.eq(state.hash_hex(v11), "3a3450cd", "v11 behavior must be byte-identical under v12")
   end },
   { name = "state: serialization is integer-only and order-stable", fn = function()
     local w = sim.new({ seed = 7, players = 4 })
@@ -76,7 +78,7 @@ return {
     local s2 = state.serialize(w)
     T.eq(s1, s2)
     for line in s1:gmatch("[^\n]+") do
-      if line ~= "gol4-state-v11" then
+      if line ~= "gol4-state-v12" then
         T.ok(line:match("=%-?%d+$"), "non-integer value in line: " .. line)
       end
     end

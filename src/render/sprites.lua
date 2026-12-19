@@ -38,15 +38,19 @@ sprites.PALETTE = {
   m = { 0.80, 0.50, 0.35 },
 }
 
--- Per-kit colours (shirt/shorts/socks). G5 match kits: 1 = Nekketsu (white/red),
--- 2 = Korea (red/white), 3 = goalkeeper (green, distinct from both teams),
--- 4 = spare local-player kit. Original placeholders; G13 may refine. Training
+-- Per-kit colours (shirt/shorts/socks). 1-4 = local-player kits (training),
+-- 3 doubles as the goalkeeper kit (green, distinct from both match teams),
+-- 5/6 = the G5 match teams (see below). Original placeholders; G13 may refine. Training
 -- entities use kit = id, so the G1-G4 local-player identities are preserved.
 sprites.KITS = {
   { j = { 0.95, 0.95, 0.95 }, k = { 0.80, 0.15, 0.15 }, c = { 0.95, 0.95, 0.95 } },
   { j = { 0.85, 0.20, 0.20 }, k = { 0.95, 0.95, 0.95 }, c = { 0.85, 0.20, 0.20 } },
   { j = { 0.20, 0.70, 0.35 }, k = { 0.10, 0.40, 0.20 }, c = { 0.95, 0.85, 0.20 } },
   { j = { 0.95, 0.80, 0.25 }, k = { 0.20, 0.20, 0.25 }, c = { 0.95, 0.80, 0.25 } },
+  -- G5 rescue match kits (original): 5 = Riverside Rockets (sky blue / white),
+  -- 6 = Harbor Hawks (orange / navy). Kits 1-4 stay the local-player identities.
+  { j = { 0.35, 0.65, 0.95 }, k = { 0.95, 0.95, 0.95 }, c = { 0.35, 0.65, 0.95 } },
+  { j = { 0.95, 0.50, 0.15 }, k = { 0.15, 0.18, 0.40 }, c = { 0.95, 0.50, 0.15 } },
 }
 
 sprites.W = 16

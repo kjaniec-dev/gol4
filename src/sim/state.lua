@@ -38,7 +38,7 @@ function state.serialize(world)
   local movement = require("src.data.movement")
   local md = require("src.data.match")
   local lines = {
-    "gol4-state-v11",
+    "gol4-state-v12",
     string.format("tick=%d", world.tick),
     string.format("paused=%d", world.paused and 1 or 0),
     string.format("rng=%d", world.rng.s),
@@ -84,6 +84,11 @@ function state.serialize(world)
     lines[#lines + 1] = string.format("m.form1=%d", md.FORMATION_CODE[m.teams[1].formation] or 0)
     lines[#lines + 1] = string.format("m.form2=%d", md.FORMATION_CODE[m.teams[2].formation] or 0)
     lines[#lines + 1] = string.format("m.firstkick=%d", m.first_kick_team)
+    -- G5 rescue: the live pass (receiver, kick tick, direction held at the kick)
+    -- drives reception runs, the receiver's reach and control -> canonical (v12).
+    lines[#lines + 1] = string.format("m.pass_to=%d", m.pass_to)
+    lines[#lines + 1] = string.format("m.pass_tick=%d", m.pass_tick)
+    lines[#lines + 1] = string.format("m.pass_dir=%d", m.pass_dir)
   else
     lines[#lines + 1] = "match=0"
   end
@@ -132,6 +137,9 @@ function state.serialize(world)
     -- F-08 delta: the committed AI action kind is revalidated at resolution, so it
     -- is future-affecting -> canonical (v11). Inert 0 in training.
     lines[#lines + 1] = string.format("p%d.ai_intent=%d", p.id, p.ai_intent)
+    -- G5 rescue: forced AI / keeper pass receiver (resolved AB_WINDOW ticks after
+    -- the decision) -> canonical (v12). Inert 0 in training.
+    lines[#lines + 1] = string.format("p%d.ai_target=%d", p.id, p.ai_target)
     lines[#lines + 1] = string.format("p%d.down=%d", p.id, p.down_timer)
     lines[#lines + 1] = string.format("p%d.getup=%d", p.id, p.getup_timer)
     -- F-07: the active slide window drives committed movement + per-tick steal

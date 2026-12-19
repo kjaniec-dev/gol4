@@ -278,22 +278,64 @@
 --   g5-smoke:               089feb69 (v10) -> 81984675 (v11 serialization only)
 -- Six new tests/test_f08.lua delta regressions cover the three reproduced failures,
 -- stale pass/shot intents, and a valid tackle after protection expires.
+-- All hashes independently re-verified with exact-integer Python (FNV-1a-add).--
+-- G5 GAMEPLAY RESCUE (2026-12-19, branch spike/g5-opus-gameplay-rescue): hashes
+-- regenerated for TWO reasons.
+-- (1) Canonical serialization grew v11 -> v12: the forced AI pass receiver
+--     (p.ai_target) and the live-pass block (m.pass_to / m.pass_tick / m.pass_dir,
+--     match only) are future-affecting (they drive pass reception, pickup
+--     eligibility, receiver assist and switching) and are now hashed. p.ai_target is
+--     INERT 0 in training; the match block is absent in training.
+-- (2) Intentional G5 behavior changes (evidence class DESIGN, not parity): directed
+--     passing (held direction picks the receiver in a cone, lane-aware, pass speed
+--     from distance, space passes to runners), receiver assist + pass-reception
+--     pickup rules, sticky match dribble, aimed shots with seeded error, keeper
+--     reaction/dive, rescue switching policy + manual switch on A, reworked AI
+--     (shape, support runs, one presser + one cover, carrier decisions), match
+--     movement tuning (src/data/feel.lua), short reward recovery after a successful
+--     tackle, original rosters (Rockets vs Hawks). See docs/evidence/g5-rescue/.
+-- The nine G1-G4 replays are SERIALIZATION-ONLY: stripping p*.ai_target + reverting
+-- the header reproduces each v11 hash EXACTLY (verified for all nine). Training
+-- runs no AI / match code, so G1-G4 trajectories are byte-identical.
+--   g1-smoke:               8a28cd75 (v11) -> bb7394d7 (v12 serialization only)
+--   g1-four-player:         414b81ca (v11) -> 956704cf (v12 serialization only)
+--   g2-scroll:              47ec56d3 (v11) -> 2be27de3 (v12 serialization only)
+--   g3-movement:            2249bda6 (v11) -> 9c16bb5a (v12 serialization only)
+--   g3-jump:                89723f51 (v11) -> 99519eaa (v12 serialization only)
+--   g4-ball-physics:        9a84c380 (v11) -> 37137775 (v12 serialization only)
+--   g4-dribbling:           0752d1ad (v11) -> 4442b2ea (v12 serialization only)
+--   g4-possession-transfer: 7a248739 (v11) -> f824af37 (v12 serialization only)
+--   g4-smoke:               73f2e567 (v11) -> d9cb11cf (v12 serialization only)
+-- G5 replays change from BOTH v12 serialization and the rescue behavior (stripped
+-- v12 != v11 for all seven). Timelines unchanged unless noted; semantic assertions
+-- (tests/test_match_play.lua, tests/test_tackle.lua) still hold:
+--   g5-kickoff:    b62ec160 -> 1f1b5b1f (kickoff -> play)
+--   g5-human-goal: 81984675 -> 88fad018 (human shot still scores, 1-0)
+--   g5-ai-goal:    6e6fba24 -> 29125b36 (idle human -> AI goal)
+--   g5-setpieces:  755f607d -> 1d681ca9 (RE-AUTHORED: dribble to the touchline,
+--                  then pass into space -> throw-in consumed once; DOWN+A at the
+--                  kickoff now finds the teammate below instead of rolling out)
+--   g5-fullmatch:  3e95bfe2 -> ca5b2d0e (idle-human match to FULL TIME)
+--   g5-tackling:   03919744 -> b2a97220 (RE-AUTHORED seed 11 -> 1: control passes to
+--                  the nearest defender (player 3) after the giveaway; press 195,
+--                  slide 198, window steal 199, carrier 7 down, control stable)
+--   g5-smoke:      81984675 -> 88fad018 (runtime smoke mirrors g5-human-goal)
 -- All hashes independently re-verified with exact-integer Python (FNV-1a-add).
 return {
-  ["g1-smoke"] = "8a28cd75",
-  ["g1-four-player"] = "414b81ca",
-  ["g2-scroll"] = "47ec56d3",
-  ["g3-movement"] = "2249bda6",
-  ["g3-jump"] = "89723f51",
-  ["g4-ball-physics"] = "9a84c380",
-  ["g4-dribbling"] = "0752d1ad",
-  ["g4-possession-transfer"] = "7a248739",
-  ["g4-smoke"] = "73f2e567",
-  ["g5-kickoff"] = "b62ec160",
-  ["g5-human-goal"] = "81984675",
-  ["g5-ai-goal"] = "6e6fba24",
-  ["g5-setpieces"] = "755f607d",
-  ["g5-fullmatch"] = "3e95bfe2",
-  ["g5-smoke"] = "81984675",
-  ["g5-tackling"] = "03919744",
+  ["g1-smoke"] = "bb7394d7",
+  ["g1-four-player"] = "956704cf",
+  ["g2-scroll"] = "2be27de3",
+  ["g3-movement"] = "9c16bb5a",
+  ["g3-jump"] = "99519eaa",
+  ["g4-ball-physics"] = "37137775",
+  ["g4-dribbling"] = "4442b2ea",
+  ["g4-possession-transfer"] = "f824af37",
+  ["g4-smoke"] = "d9cb11cf",
+  ["g5-kickoff"] = "1f1b5b1f",
+  ["g5-human-goal"] = "88fad018",
+  ["g5-ai-goal"] = "29125b36",
+  ["g5-setpieces"] = "1d681ca9",
+  ["g5-fullmatch"] = "ca5b2d0e",
+  ["g5-smoke"] = "88fad018",
+  ["g5-tackling"] = "b2a97220",
 }

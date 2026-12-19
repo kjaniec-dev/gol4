@@ -88,4 +88,27 @@ function camera.follow(cam, player)
   return clamp_cam(cam)
 end
 
+-- G5 rescue: MATCH camera (training keeps camera.follow above, unchanged).
+-- Same dead zone and clamps, a faster horizontal follow (src/data/feel.lua
+-- CAM_MAX_X) so shots and long passes stay on screen, and a small look-ahead
+-- along the controlled player's facing so you see where you are going.
+function camera.follow_match(cam, target, face)
+  local feel = require("src.data.feel")
+  local balldata = require("src.data.ball")
+  cam.px, cam.py = cam.x, cam.y
+  local tx = target.x
+  if face then
+    local fdx = balldata.face_dir(face)
+    tx = tx + fdx * feel.CAM_LOOKAHEAD * fx.SCALE
+  end
+  local sx, sy = geom.project(tx, target.y, cam)
+  local ox = overflow(fx.sub(sx, geom.half_w()), fx.from_int(pitch.CAM_DZ_X))
+  local oy = overflow(fx.sub(sy, geom.half_h()), fx.from_int(pitch.CAM_DZ_Y))
+  local dx = capped(fx.div(ox, geom.scale_at(sy)), feel.CAM_MAX_X)
+  local dy = capped(oy, pitch.CAM_MAX_Y + 1)
+  cam.x = fx.add(cam.x, dx)
+  cam.y = fx.add(cam.y, dy)
+  return clamp_cam(cam)
+end
+
 return camera
