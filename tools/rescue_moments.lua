@@ -47,6 +47,8 @@ for _ = 1, ticks do
   local owner = b.owner
   local op = owner ~= 0 and w.players[owner] or nil
   local pp = prev_owner ~= 0 and w.players[prev_owner] or nil
+  -- a stoppage (goal / restart / half) ends any loss -> recovery sequence
+  if not live then loss_t, regain_t, steal_t, recv_t, pass_t = nil, nil, nil, nil, nil end
 
   if live and op and pp and op.team == 1 and pp.team == 2 then
     steal_t = t

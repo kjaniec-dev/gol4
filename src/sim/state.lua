@@ -38,7 +38,7 @@ function state.serialize(world)
   local movement = require("src.data.movement")
   local md = require("src.data.match")
   local lines = {
-    "gol4-state-v12",
+    "gol4-state-v13",
     string.format("tick=%d", world.tick),
     string.format("paused=%d", world.paused and 1 or 0),
     string.format("rng=%d", world.rng.s),
@@ -145,6 +145,9 @@ function state.serialize(world)
     -- F-07: the active slide window drives committed movement + per-tick steal
     -- checks, so it is future-affecting -> canonical (v9). Always 0 in training.
     lines[#lines + 1] = string.format("p%d.slide=%d", p.id, p.slide_timer)
+    -- Review R1: the keeper dive is its own committed movement state (v13).
+    -- Always 0 in training.
+    lines[#lines + 1] = string.format("p%d.dive=%d", p.id, p.dive_timer)
   end
   local b = world.ball
   lines[#lines + 1] = string.format("ball.x=%d", b.x)

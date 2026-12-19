@@ -320,22 +320,59 @@
 --                  the nearest defender (player 3) after the giveaway; press 195,
 --                  slide 198, window steal 199, carrier 7 down, control stable)
 --   g5-smoke:      81984675 -> 88fad018 (runtime smoke mirrors g5-human-goal)
+-- All hashes independently re-verified with exact-integer Python (FNV-1a-add).--
+-- G5 RESCUE REVIEW REMEDIATION R1-R3 (2026-12-19): an independent review
+-- reproduced three regressions on e0f7c95: (R1) a keeper dive ran the human
+-- slide-tackle contact check (the dive was stored in slide_timer), stealing from
+-- and knocking down a player who had just picked the ball up; (R2) a mid-tick
+-- control handoff (pass / manual switch) let the incoming entity's start-of-tick
+-- AI mask register as a human pending A/B; (R3) a pending AI TACKLE intent
+-- resolved against a ball a human pass had just freed and kicked it on
+-- (can_kick_free ignored the live-pass rules). Fixes: the keeper dive is its own
+-- state (p.dive_timer; moves like a slide, never runs tackle contact; saves stay
+-- catch-based); no A/B edges register for an entity whose controlled status
+-- changed during the tick's resolution; one live-pass rule (teammate pass-through
+-- + KICK_GRACE) shared by pickup and kicks at resolution (ball.can_kick); an AI
+-- acts on a free ball only with the matching committed intent on its own last
+-- touch (a stale TACKLE whiffs with the committed F-08 recovery).
+-- Canonical serialization grew v12 -> v13 (p.dive, future-affecting, inert 0 in
+-- training). ALL SIXTEEN replays are SERIALIZATION-ONLY over v12: stripping p*.dive
+-- + reverting the header reproduces each v12 hash EXACTLY for fifteen; in
+-- g5-setpieces the team-1 keeper is mid-dive on the final tick, so its remaining
+-- dive (5) moved from p6.slide to p6.dive -- folding dive back into slide
+-- reproduces the v12 hash exactly. No committed trajectory changed.
+--   g1-smoke:               bb7394d7 (v12) -> 73adcc21 (v13 serialization only)
+--   g1-four-player:         956704cf (v12) -> d7983d58 (v13 serialization only)
+--   g2-scroll:              2be27de3 (v12) -> af4ef85d (v13 serialization only)
+--   g3-movement:            9c16bb5a (v12) -> 46426e9e (v13 serialization only)
+--   g3-jump:                99519eaa (v12) -> 50752591 (v13 serialization only)
+--   g4-ball-physics:        37137775 (v12) -> 969121aa (v13 serialization only)
+--   g4-dribbling:           4442b2ea (v12) -> aaf7bfbb (v13 serialization only)
+--   g4-possession-transfer: f824af37 (v12) -> 6b869941 (v13 serialization only)
+--   g4-smoke:               d9cb11cf (v12) -> e754679b (v13 serialization only)
+--   g5-kickoff:             1f1b5b1f (v12) -> 6779a893 (v13 serialization only)
+--   g5-human-goal:          88fad018 (v12) -> 8a576f02 (v13 serialization only)
+--   g5-ai-goal:             29125b36 (v12) -> 955a4bdc (v13 serialization only)
+--   g5-setpieces:           1d681ca9 (v12) -> 4cdc3fcb (v13 serialization only)
+--   g5-fullmatch:           ca5b2d0e (v12) -> 93ff0134 (v13 serialization only)
+--   g5-tackling:            b2a97220 (v12) -> a1b318b2 (v13 serialization only)
+--   g5-smoke:               88fad018 (v12) -> 8a576f02 (v13 serialization only)
 -- All hashes independently re-verified with exact-integer Python (FNV-1a-add).
 return {
-  ["g1-smoke"] = "bb7394d7",
-  ["g1-four-player"] = "956704cf",
-  ["g2-scroll"] = "2be27de3",
-  ["g3-movement"] = "9c16bb5a",
-  ["g3-jump"] = "99519eaa",
-  ["g4-ball-physics"] = "37137775",
-  ["g4-dribbling"] = "4442b2ea",
-  ["g4-possession-transfer"] = "f824af37",
-  ["g4-smoke"] = "d9cb11cf",
-  ["g5-kickoff"] = "1f1b5b1f",
-  ["g5-human-goal"] = "88fad018",
-  ["g5-ai-goal"] = "29125b36",
-  ["g5-setpieces"] = "1d681ca9",
-  ["g5-fullmatch"] = "ca5b2d0e",
-  ["g5-smoke"] = "88fad018",
-  ["g5-tackling"] = "b2a97220",
+  ["g1-smoke"] = "73adcc21",
+  ["g1-four-player"] = "d7983d58",
+  ["g2-scroll"] = "af4ef85d",
+  ["g3-movement"] = "46426e9e",
+  ["g3-jump"] = "50752591",
+  ["g4-ball-physics"] = "969121aa",
+  ["g4-dribbling"] = "aaf7bfbb",
+  ["g4-possession-transfer"] = "6b869941",
+  ["g4-smoke"] = "e754679b",
+  ["g5-kickoff"] = "6779a893",
+  ["g5-human-goal"] = "8a576f02",
+  ["g5-ai-goal"] = "955a4bdc",
+  ["g5-setpieces"] = "4cdc3fcb",
+  ["g5-fullmatch"] = "93ff0134",
+  ["g5-smoke"] = "8a576f02",
+  ["g5-tackling"] = "a1b318b2",
 }

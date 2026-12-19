@@ -86,6 +86,7 @@ local function base_fields(id, x, y, rank)
     ai_target = 0, -- G5 rescue: forced AI / keeper pass receiver (inert in training)
     down_timer = 0, getup_timer = 0,
     slide_timer = 0, -- F-07 active human slide window (match only; inert in training)
+    dive_timer = 0, -- review R1: keeper dive (never a tackle; inert in training)
   }
 end
 
@@ -171,6 +172,7 @@ local function knockdown(world, p)
   p.down_timer = md.DOWN_TICKS
   p.getup_timer = 0
   p.slide_timer = 0 -- F-07: a downed player never keeps sliding
+  p.dive_timer = 0
   p.vx, p.vy, p.vz = 0, 0, 0
   p.z = 0
   p.gait = movement.GAIT_IDLE
@@ -225,7 +227,9 @@ local function step_player(p, prev_mask, mask, tick, has_ball, match, cap)
   -- direction input is ignored until the active window ends. The window is
   -- decremented + contact-checked in resolve_actions (same tick order as the
   -- G4 action model). Presentation: the SLIDE action pose overrides the legs.
-  if p.slide_timer > 0 then
+  -- Review R1: a keeper dive moves the same committed way but is a separate
+  -- state (dive_timer): it never runs the human slide-tackle contact check.
+  if p.slide_timer > 0 or p.dive_timer > 0 then
     p.x = p.x + p.vx
     p.y = p.y + p.vy
     clamp_pos(p)
@@ -320,12 +324,26 @@ local function step_player(p, prev_mask, mask, tick, has_ball, match, cap)
   end
 end
 
-local function can_kick_free(b, p, tick)
-  if b.owner ~= 0 or b.z > balldata.PICKUP_MAX_Z then return false end
-  if b.lock_player == p.id and (tick - b.lock_tick) <= balldata.KICK_LOCK then
-    return false
+-- Free-ball kick reach (G4) + live-pass protection (review R3: the same rule
+-- as pickup, applied at resolution). Training has no match -> the G4 rule.
+local function can_kick_free(world, b, p, tick)
+  local pass_to, pass_team = 0, -1
+  local m = world.match
+  if m and m.pass_to ~= 0 then
+    pass_to = m.pass_to
+    pass_team = world.players[pass_to].team
   end
-  return ballmod.dist2(b.x, b.y, p.x, p.y) <= balldata.radius2(balldata.KICK_RADIUS)
+  return ballmod.can_kick(b, p, tick, pass_to, pass_team)
+end
+
+-- Review R3: committed AI intent semantics at resolution. An AI button press
+-- (resolved AB_WINDOW ticks after the decision) may act on a FREE ball only
+-- when it was committed for that action and the ball is still the AI's own
+-- last touch (e.g. a pass committed while dribbling). A stale TACKLE / PASS /
+-- SHOOT intent whose situation changed never becomes a first-time kick.
+local function ai_free_kick_ok(world, p, intent)
+  if not world.match or p.id == world.controlled then return true end
+  return p.ai_intent == intent and world.ball.last_touch == p.id
 end
 
 -- F-07: resolve a human slide contact against the current carrier. Returns
@@ -470,7 +488,16 @@ local function do_pass(world, p, fdx, fdy, tick, dx_in, dy_in, held)
         p.action, p.action_timer = balldata.ACTION.SLIDE, balldata.SLIDE_TICKS
       end
     end
-  elseif can_kick_free(b, p, tick) then
+  elseif world.match and p.id ~= world.controlled
+      and not ai_free_kick_ok(world, p, md.AI_INTENT.PASS) then
+    -- Review R3: stale AI intent vs a ball that is now free. A committed TACKLE
+    -- whiffs (same committed recovery as an invalid F-08 attempt); a stale PASS
+    -- simply cancels. Either way the AI never kicks a ball it did not own.
+    if p.ai_intent == md.AI_INTENT.TACKLE then
+      p.ai_tackle = tick
+      p.action, p.action_timer = balldata.ACTION.SLIDE, md.AI_TACKLE_RECOVER
+    end
+  elseif can_kick_free(world, b, p, tick) then
     if world.match then
       match_pass(world, p, dx_in, dy_in, tick, held) -- first-time pass, same targeting
     else
@@ -484,7 +511,9 @@ end
 
 local function do_shot(world, p, fdx, fdy, tick, dy_in)
   local b = world.ball
-  if b.owner == p.id or can_kick_free(b, p, tick) then
+  local free_ok = b.owner == 0 and ai_free_kick_ok(world, p, md.AI_INTENT.SHOOT)
+    and can_kick_free(world, b, p, tick)
+  if b.owner == p.id or free_ok then
     if world.match then
       -- G5 rescue: an aimed shot. The human's UP/DOWN picks the side of the
       -- goal; neutral (and the AI) shoots away from the keeper.
@@ -522,10 +551,18 @@ local function do_shot(world, p, fdx, fdy, tick, dy_in)
   end
 end
 
-local function resolve_actions(world, prev_masks, masks, tick)
+local function resolve_actions(world, prev_masks, masks, tick, ctl_start)
   local b = world.ball
   for i, p in ipairs(world.players) do
     local mask, prev = masks[i], prev_masks[i]
+    -- Review R2: masks were assembled at the start of the tick. If a pass or a
+    -- manual switch handed control during THIS tick's resolution, the entity's
+    -- assembled mask belongs to its previous owner (AI <-> human): its button
+    -- edges must not register as the new owner's pending A/B (no manufactured
+    -- human action, no human press leaking into the AI). Its movement already
+    -- ran; the new owner's next physical press resolves normally.
+    local handed = world.match ~= nil
+      and ((p.id == ctl_start) ~= (p.id == world.controlled))
     if p.down_timer > 0 or p.getup_timer > 0 then
       -- Incapacitated (review F-01): a downed / getting-up player cannot pass,
       -- shoot, float, tackle or jump with the ball. Pending intents are cleared
@@ -533,6 +570,7 @@ local function resolve_actions(world, prev_masks, masks, tick)
       -- recovery; an existing pose timer still expires for presentation.
       p.pend_a, p.pend_b = -1000, -1000
       p.slide_timer = 0 -- F-07: incapacity cancels any committed slide
+      p.dive_timer = 0
       if p.action_timer > 0 then
         p.action_timer = p.action_timer - 1
         if p.action_timer == 0 then p.action = balldata.ACTION.NONE end
@@ -546,8 +584,13 @@ local function resolve_actions(world, prev_masks, masks, tick)
         local hit = human_contact(world, p)
         if hit then apply_human_contact(world, p, hit) end
       end
+      -- Review R1: a keeper dive only counts down. Saves happen through the
+      -- keeper's catch (pickup); a dive can never steal from / knock down a
+      -- carrier, and so never bypasses the acquisition grace.
+      if p.dive_timer > 0 then p.dive_timer = p.dive_timer - 1 end
 
       local a_now, b_now = input.has(mask, "a"), input.has(mask, "b")
+      if handed then a_now, b_now = false, false end
       local a_new = a_now and not input.has(prev, "a")
       local b_new = b_now and not input.has(prev, "b")
       if a_new then p.pend_a = tick end
@@ -729,7 +772,7 @@ function sim.step(world, masks)
   -- pickup this tick is detected as a possession change (acquisition grace).
   local owner_before = b.owner
   if live then
-    resolve_actions(world, prev, eff, world.tick)
+    resolve_actions(world, prev, eff, world.tick, world.controlled)
   end
 
   if live then

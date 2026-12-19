@@ -92,11 +92,11 @@ function fx.observe(world)
     S.down[p.id] = p.down_timer
     -- keeper dives
     local was_slide = S.slide[p.id] or 0
-    if p.is_gk and p.slide_timer > 0 and was_slide == 0 then
+    if p.dive_timer > 0 and was_slide == 0 then
       add("dust", p.x, p.y, tick, 16)
       cues[#cues + 1] = "dive"
     end
-    S.slide[p.id] = p.slide_timer
+    S.slide[p.id] = p.dive_timer
   end
 
   if world.controlled ~= S.controlled then

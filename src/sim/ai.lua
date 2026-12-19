@@ -240,7 +240,7 @@ end
 local function gk_react(world, p)
   local b = world.ball
   if b.owner ~= 0 or b.vx == 0 then return false end
-  if p.slide_timer > 0 or p.action_timer > 0 then return false end
+  if p.dive_timer > 0 or p.action_timer > 0 then return false end
   local smin = feel.GK_SHOT_MIN
   if b.vx * b.vx + b.vy * b.vy < smin * smin then return false end
   local toward = (b.vx < 0) == (p.attack_dir > 0)
@@ -261,7 +261,7 @@ local function gk_react(world, p)
   local ticks = play.tdiv(math.abs(gap) - fx.from_int(6), feel.GK_DIVE_SPEED) + 1
   if ticks > feel.GK_DIVE_TICKS then ticks = feel.GK_DIVE_TICKS end
   if ticks < 2 then ticks = 2 end
-  p.slide_timer = ticks
+  p.dive_timer = ticks -- review R1: a dive, never a slide tackle
   p.vx = 0
   p.vy = (gap > 0) and feel.GK_DIVE_SPEED or -feel.GK_DIVE_SPEED
   p.action, p.action_timer = 3, ticks + feel.GK_DIVE_RECOVER -- SLIDE pose

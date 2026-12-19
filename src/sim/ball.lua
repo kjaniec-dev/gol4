@@ -276,6 +276,17 @@ end
 -- Height-aware, grounded-only pickup eligibility for one player. G5: the
 -- goalkeeper (p.is_gk) catches with a larger reach/height (only keeper catches,
 -- DOCUMENTED S4; full keeper mechanics G7). Field players use the G4 foot model.
+-- G5 rescue live-pass protection, ONE rule shared by pickup (eligible) and by
+-- kicks at action resolution (ball.can_kick, review R3): while a pass is live,
+-- the receiver's teammates let it run through, and nobody but the receiver
+-- touches it within KICK_GRACE ticks of the kick. pass_to is 0 in training and
+-- outside a live pass, so this never applies there.
+local function pass_blocks(b, p, tick, pass_to, pass_team)
+  if pass_to == 0 or p.id == pass_to then return false end
+  if pass_team == p.team then return true end
+  return (tick - b.lock_tick) < feel.KICK_GRACE
+end
+
 local function eligible(b, p, tick, pass_to, pass_team)
   if p.down_timer > 0 or p.getup_timer > 0 then return false end -- incapacitated (F-01)
   if p.z ~= 0 or p.vz ~= 0 then return false end -- feet only, no aerial grabs
@@ -286,10 +297,7 @@ local function eligible(b, p, tick, pass_to, pass_team)
   if pass_to ~= 0 and p.id == pass_to and not p.is_gk then radius = feel.RECEIVE_PICKUP end
   -- G5 rescue: other teammates of the receiver let a live pass run through to
   -- it (no team-mate "stealing" the pass in the lane). Opponents still intercept.
-  if pass_to ~= 0 and p.id ~= pass_to and pass_team == p.team then return false end
-  if pass_to ~= 0 and p.id ~= pass_to and (tick - b.lock_tick) < feel.KICK_GRACE then
-    return false
-  end
+  if pass_blocks(b, p, tick, pass_to, pass_team) then return false end
   if b.z > max_z then return false end
   if b.lock_player == p.id and (tick - b.lock_tick) <= balldata.KICK_LOCK then
     return false
@@ -451,5 +459,17 @@ end
 
 -- exported for the pickup-rule regressions (tests/test_rescue.lua)
 ball.eligible = eligible
+
+-- May player p kick the FREE ball this tick (first-time pass / shot)? The G4
+-- reach + own-kick lock, plus (review R3) the same live-pass protection as
+-- pickup, enforced at action resolution. Training: pass_to = 0 -> the G4 rule.
+function ball.can_kick(b, p, tick, pass_to, pass_team)
+  if b.owner ~= 0 or b.z > balldata.PICKUP_MAX_Z then return false end
+  if b.lock_player == p.id and (tick - b.lock_tick) <= balldata.KICK_LOCK then
+    return false
+  end
+  if pass_blocks(b, p, tick, pass_to or 0, pass_team or -1) then return false end
+  return ball.dist2(b.x, b.y, p.x, p.y) <= balldata.radius2(balldata.KICK_RADIUS)
+end
 
 return ball

@@ -64,22 +64,22 @@ and candidate are measured the same way.
 
 | Metric | Baseline | Candidate |
 |---|---|---|
-| Held-direction pass reaches the intended mate (forked-world test) | 9.7 % | **50.7 %** |
-| … reaches an opponent | 82.2 % | **29.6 %** |
-| Match passes received by the intended mate | 30.5 % | **55.4 %** |
-| Match passes received by any teammate | 36.3 % | **71.9 %** |
-| Match passes intercepted | 59.9 % | **27.8 %** |
-| Intended reception → shot within 3 s | 38.7 % | **59.5 %** |
-| Goals following an intended reception | 25 | **48** |
+| Held-direction pass reaches the intended mate (forked-world test) | 9.7 % | **49.5 %** |
+| … reaches an opponent | 82.2 % | **32.1 %** |
+| Match passes received by the intended mate | 30.5 % | **55.6 %** |
+| Match passes received by any teammate | 36.3 % | **70.5 %** |
+| Match passes intercepted | 59.9 % | **29.5 %** |
+| Intended reception → shot within 3 s | 38.7 % | **64.7 %** |
+| Goals following an intended reception | 25 | **57** |
 | Team still has the ball 2 s after a steal | 20.0 % | **35.8 %** |
-| Progress toward goal in 2 s after a steal | 42.9 px | **60.5 px** |
-| Switches while the human is driving | 71.1 % | **53.9 %** |
-| Team-2 (AI) shots / goals in 8 matches | 11 / 4 | **89 / 20** |
-| Possession losses | 499 | **173** |
+| Progress toward goal in 2 s after a steal | 42.9 px | **62.8 px** |
+| Switches while the human is driving | 71.1 % | **53.7 %** |
+| Team-2 (AI) shots / goals in 8 matches | 11 / 4 | **93 / 27** |
+| Possession losses | 499 | **154** |
 | Field players within 40 px of the ball | 2.11 | 1.97 |
-| Ticks with ≥ 5 players crowding the ball | 2.4 % | **1.2 %** |
+| Ticks with ≥ 5 players crowding the ball | 2.4 % | **1.4 %** |
 | Goal-mouth scrambles (≥ 30 ticks) | 0 | 0 |
-| Score range per match (scripted player) | 2–11 : 0–2 | 9–13 : 0–4 |
+| Score range per match (scripted player) | 2–11 : 0–2 | 8–16 : 1–9 |
 
 "Ball left within 20° of the intended mate" fell from 84.7 % to 36.2 %. That is
 intentional: passes now lead a moving receiver, and with no mate in the cone they go
@@ -91,12 +91,12 @@ position, yet far more passes arrive.
 `gifs/` — captured with `tools/capture` (the production scene + device mapping + edge
 latch; the inputs come from the scripted player in `tools/lib/pilot.lua`), seed
 20261214. `tools/rescue_moments.lua` found the windows headless. The native capture's
-final hash at tick 4700 (`f26e3095`) equals the headless run's hash, so the GIFs show
+final hash at tick 4700 (`a2b69f21`) equals the headless run's hash, so the GIFs show
 exactly the measured moments.
 
 1. `1_steal_sprint_dribble_shot.gif` — ticks 103–213
 2. `2_pass_reception_shot.gif` — ticks 1772–1901 (ends in a goal)
-3. `3_recovery_counter.gif` — ticks 4447–4645
+3. `3_recovery_counter.gif` — ticks 4469–4630 (one continuous live sequence, no stoppage)
 4. `4_auto_switch_defending.gif` — ticks 644–794
 5. `5_ai_attack_spacing_pressure.gif` — ticks 370–610
 6. `6_keeper_save_release.gif` — ticks 853–1044
@@ -106,13 +106,14 @@ playing the game.
 
 ## 5. Determinism / regression
 
-- Canonical state v11 → v12 (`p.ai_target`; `m.pass_to/pass_tick/pass_dir`). All nine
+- Canonical state v11 → v12 (`p.ai_target`; `m.pass_to/pass_tick/pass_dir`), then
+  v12 → v13 (`p.dive`, review R1; every replay serialization-only, see §7). All nine
   G1–G4 replays are **serialization-only**: stripping the v12 fields reproduces every
   v11 hash exactly. Every G5 replay changes behaviourally. `g5-setpieces` and
   `g5-tackling` were re-authored; the reasons are given in `tests/replays/expected.lua`.
 - New hashes were cross-checked with an independent Python FNV-1a-add.
-- The LÖVE runtime smoke hashes equal the headless hashes (G1 `bb7394d7`,
-  G4 `d9cb11cf`, G5 `88fad018`).
+- The LÖVE runtime smoke hashes equal the headless hashes (G1 `73adcc21`,
+  G4 `e754679b`, G5 `8a576f02`).
 - Test changes are listed in the PR. No assertion was dropped to make the build green:
   each changed test either moves to the new contract with its reason stated, or pins
   the old contract with a fixture.
@@ -120,15 +121,38 @@ playing the game.
 ## 6. Known limitations
 
 - **The AI is still beatable by a frame-perfect bot.** The scripted player wins
-  9–13 : 0–4 because it presses A at exactly 22 px every time. Two quick AI
+  8–16 : 1–9 because it presses A at exactly 22 px every time. Two quick AI
   ball-protection variants were tried (`AI_PRESSURE` 30 → 40, and treating pressure
   from behind as pressure). Both measured worse: more giveaways, and passing broke
   down. They were reverted. Difficulty is the first thing to tune after the owner
   plays; the knobs are `AI_PRESSURE`, `AI_DODGE` and `GK_REACT` in `feel.lua`.
 - **An idle human concedes heavily** (0–24 over a full match; baseline 0–14..18). The
   idle controlled defender leaves a hole.
-- **Switch "flaps"** (A→B→A within 0.75 s) rose 8 % → 15 %. They come mostly from
+- **Switch "flaps"** (A→B→A within 0.75 s) rose 8 % → 12 %. They come mostly from
   pass handoffs: control goes to the receiver, then back when the pass is cut out.
 - **The keeper is a design placeholder** (reaction + dive), not the G7 keeper. Very
-  close shots convert well (~59 % from under 60 px).
+  close shots convert well (~62 % from under 60 px).
 - **Procedural SFX are placeholders** until the G19 sound pass. No music.
+
+## 7. Independent review remediation (R1–R3)
+
+An independent review of `e0f7c95` reproduced three regressions. All three are now
+fixed, with regressions in `tests/test_rescue_review.lua`. Gameplay direction,
+tuning, team identity and presentation are unchanged.
+
+| | Reproduced failure | Fix |
+|---|---|---|
+| **R1** | The keeper's dive was stored in `slide_timer`, so the human slide-tackle contact check ran for it. A human who picked up a free ball next to a diving keeper had it stolen the next tick and was knocked down for 60 ticks, bypassing the acquisition grace | The keeper dive is its own state (`p.dive_timer`, canonical `p.dive`). It moves like a committed lunge but never runs tackle contact. Saves remain catch-based (pickup) |
+| **R2** | Masks are assembled at the start of the tick. A pass or manual switch that handed control mid-tick let the incoming player's AI button edge register as a human pending action (an unintended steal 3 ticks later with no new press) | An entity whose controlled status changed during this tick's action resolution registers no A/B edges that tick. Outgoing intents were already cleared by `set_controlled`; the next physical press works normally |
+| **R3** | An older pending AI TACKLE resolved against a ball a human pass had just freed. `can_kick_free` ignored the live-pass rules, so the opponent kicked it to its own teammate inside `KICK_GRACE` | One live-pass rule (`pass_blocks`: teammates let the pass through, plus `KICK_GRACE`) is shared by pickup **and** kicks at resolution (`ball.can_kick`). An AI acts on a free ball only with the matching committed intent on its own last touch; a stale TACKLE whiffs with the committed F-08 recovery |
+
+- Regressions: 6 new cases (R1 no-tackle + saves preserved; R2 manual-switch and
+  pass handoffs; R3 stale tackle vs a freed pass, plus kick grace / teammate
+  pass-through at resolution). Each failed on `e0f7c95` and passes now.
+- Canonical v12 → v13 (`p.dive`). **All 16 replays are serialization-only:**
+  stripping `p.dive` reproduces each v12 hash exactly for 15. In `g5-setpieces` the
+  team-1 keeper is mid-dive on the final tick; folding `dive` back into `slide`
+  reproduces its v12 hash exactly. No committed trajectory changed.
+- In real play the fixed paths do fire, so long matches diverge. Over 8 scripted
+  matches the old candidate had 1 keeper dive-tackle and the fixed candidate has 0.
+  The probe metrics stay within run-to-run noise (table above).
