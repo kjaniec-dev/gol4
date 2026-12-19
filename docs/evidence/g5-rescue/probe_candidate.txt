@@ -6,45 +6,45 @@ seed 4: 13-4 (tick 18180, phase fulltime)
 seed 5: 11-2 (tick 18217, phase fulltime)
 seed 6: 9-3 (tick 18180, phase fulltime)
 seed 7: 13-3 (tick 18180, phase fulltime)
-seed 8: 12-1 (tick 18358, phase fulltime)
+seed 8: 14-1 (tick 18352, phase fulltime)
 
 live minutes: 33.6
 
 -- Passing (intentional player: direction held toward a chosen OPEN teammate) --
-passes kicked            570 (16.9 / live min)
-ball left toward intended teammate (<=20 deg)    37.2%
-received by INTENDED teammate                    55.6%
+passes kicked            567 (16.9 / live min)
+ball left toward intended teammate (<=20 deg)    37.7%
+received by INTENDED teammate                    55.7%
 received by any teammate                         70.5%
 intercepted by opponent                          29.5%
 median ticks to intended reception              18
-intended reception -> shot within 3 s            64.7%
-  ... -> goal                                   57
+intended reception -> shot within 3 s            65.8%
+  ... -> goal                                   59
 
 -- Shooting / scoring --
-team1 shots 368, goals 95 (from shots 95), saved by GK 115  -> conversion  25.8%
-team2 shots 93, goals 27 (from shots 27), saved by GK 3  -> conversion  29.0%
-team1 shots by distance <60/60-100/100-150/150+: 111/233/24/0  goals 69/24/2/0
-team2 shots by distance <60/60-100/100-150/150+: 3/90/0/0  goals 3/24/0/0
+team1 shots 369, goals 97 (from shots 97), saved by GK 115  -> conversion  26.3%
+team2 shots 92, goals 27 (from shots 27), saved by GK 3  -> conversion  29.3%
+team1 shots by distance <60/60-100/100-150/150+: 112/233/24/0  goals 71/24/2/0
+team2 shots by distance <60/60-100/100-150/150+: 3/89/0/0  goals 3/24/0/0
 
 -- Steal -> acceleration -> dribble -> attack --
-human steals 520 (tackle presses 960)
+human steals 519 (tackle presses 955)
 median ticks steal -> >=1.3 px/tick             5
-team still has it / kicked it 2 s after steal    35.8%
-mean progress toward goal in 2 s (px)           62.8
+team still has it / kicked it 2 s after steal    36.2%
+mean progress toward goal in 2 s (px)           63.4
 
 -- Defensive recovery / counterattack --
-losses 154, median regain ticks 82, counter shots (<=5 s of regain) 98
+losses 151, median regain ticks 82, counter shots (<=5 s of regain) 97
 
 -- Switching --
-switches 39.6 / live min; while driving (not to ball owner)  53.7%; flaps (A->B->A <=45t)  12.2%
-switch reasons: possession 86, pass 578, down 226, auto(opponent ball) 343, auto(loose) 99
+switches 39.5 / live min; while driving (not to ball owner)  53.9%; flaps (A->B->A <=45t)  12.4%
+switch reasons: possession 85, pass 575, down 222, auto(opponent ball) 346, auto(loose) 98
 
 -- AI spacing / pressure --
-mean nearest-teammate distance: team1 61.5 px, team2 58.3 px
-mean field players within 40 px of ball 1.97; ticks with >=5 crowding   1.4%
+mean nearest-teammate distance: team1 61.5 px, team2 58.4 px
+mean field players within 40 px of ball 1.97; ticks with >=5 crowding   1.3%
 
 -- Goalkeeper / goal mouth --
-keeper holds 162, mean 49.6 ticks, max 89
+keeper holds 159, mean 49.6 ticks, max 89
 goal-mouth scrambles >=30 ticks (slow loose ball, >=5 within 50px): 0 episodes, 0 ticks
 
 -- Directional intent: hold toward EACH teammate (30-140 px) + A, forked worlds --

@@ -272,4 +272,35 @@ case("review R3: kick grace and teammate pass-through also hold for kicks at res
   T.ok(ballmod.can_kick(b, opp, w.tick + feel.KICK_GRACE, 3, 1), "an opponent may intercept after it")
 end)
 
+case("review R3: a pending AI tackle never becomes a pass once the AI collects the ball", function()
+  -- the human shoots into an opponent whose TACKLE is still pending: the
+  -- opponent may collect the ball, but the stale intent must not kick it away
+  local w = live_match(1)
+  park_except(w, { 1, 7, 8 })
+  local h, opp = w.players[1], w.players[7]
+  place(h, 240, 112)
+  place(opp, 248, 112)
+  freeze(w, opp)
+  place(w.players[8], 300, 60) -- opp's teammate: a target for a stale kick
+  freeze(w, w.players[8])
+  ballmod.give(w.ball, 1)
+  w.ball.x, w.ball.y = h.x, h.y
+  w.ball.px, w.ball.py = w.ball.x, w.ball.y
+  w.ball.settle = -1000
+  w.controlled = 1
+  w.match.switch_tick = w.tick + 100000
+  local press = w.tick + 1
+  with_injected_ai({ [press + 1] = { id = 7, button = A, intent = md.AI_INTENT.TACKLE } }, function()
+    sim.step(w, { input.BIT.b })
+    for _ = 1, balldata.AB_WINDOW do sim.step(w, { 0 }) end
+    T.eq(w.ball.owner, 7, "fixture: the opponent collects the shot")
+    T.ok(opp.pend_a >= 0, "fixture: its older tackle is still pending")
+    for _ = 1, 4 do
+      sim.step(w, { 0 })
+      T.eq(w.ball.owner, 7, "the stale tackle does not kick the collected ball")
+    end
+  end)
+  T.eq(w.match.pass_to, 0, "no pass was manufactured")
+end)
+
 return cases

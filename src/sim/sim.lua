@@ -415,6 +415,13 @@ end
 
 local function do_pass(world, p, fdx, fdy, tick, dx_in, dy_in, held)
   local b = world.ball
+  -- Review R3: the same committed-intent rule on the AI's OWN ball. A TACKLE
+  -- committed before the AI collected a loose ball has nothing left to tackle:
+  -- it cancels and never turns into an instant pass.
+  if world.match and b.owner == p.id and p.id ~= world.controlled
+      and p.ai_intent == md.AI_INTENT.TACKLE then
+    return
+  end
   if b.owner == p.id then
     if world.match then
       match_pass(world, p, dx_in, dy_in, tick, held)

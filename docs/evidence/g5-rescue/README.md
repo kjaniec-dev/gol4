@@ -66,22 +66,22 @@ and candidate are measured the same way.
 |---|---|---|
 | Held-direction pass reaches the intended mate (forked-world test) | 9.7 % | **49.5 %** |
 | … reaches an opponent | 82.2 % | **32.1 %** |
-| Match passes received by the intended mate | 30.5 % | **55.6 %** |
+| Match passes received by the intended mate | 30.5 % | **55.7 %** |
 | Match passes received by any teammate | 36.3 % | **70.5 %** |
 | Match passes intercepted | 59.9 % | **29.5 %** |
-| Intended reception → shot within 3 s | 38.7 % | **64.7 %** |
-| Goals following an intended reception | 25 | **57** |
-| Team still has the ball 2 s after a steal | 20.0 % | **35.8 %** |
-| Progress toward goal in 2 s after a steal | 42.9 px | **62.8 px** |
-| Switches while the human is driving | 71.1 % | **53.7 %** |
-| Team-2 (AI) shots / goals in 8 matches | 11 / 4 | **93 / 27** |
-| Possession losses | 499 | **154** |
+| Intended reception → shot within 3 s | 38.7 % | **65.8 %** |
+| Goals following an intended reception | 25 | **59** |
+| Team still has the ball 2 s after a steal | 20.0 % | **36.2 %** |
+| Progress toward goal in 2 s after a steal | 42.9 px | **63.4 px** |
+| Switches while the human is driving | 71.1 % | **53.9 %** |
+| Team-2 (AI) shots / goals in 8 matches | 11 / 4 | **92 / 27** |
+| Possession losses | 499 | **151** |
 | Field players within 40 px of the ball | 2.11 | 1.97 |
-| Ticks with ≥ 5 players crowding the ball | 2.4 % | **1.4 %** |
+| Ticks with ≥ 5 players crowding the ball | 2.4 % | **1.3 %** |
 | Goal-mouth scrambles (≥ 30 ticks) | 0 | 0 |
 | Score range per match (scripted player) | 2–11 : 0–2 | 8–16 : 1–9 |
 
-"Ball left within 20° of the intended mate" fell from 84.7 % to 36.2 %. That is
+"Ball left within 20° of the intended mate" fell from 84.7 % to 37.7 %. That is
 intentional: passes now lead a moving receiver, and with no mate in the cone they go
 into space for a runner. So the ball does not leave pointing at the receiver's current
 position, yet far more passes arrive.
@@ -144,11 +144,19 @@ tuning, team identity and presentation are unchanged.
 |---|---|---|
 | **R1** | The keeper's dive was stored in `slide_timer`, so the human slide-tackle contact check ran for it. A human who picked up a free ball next to a diving keeper had it stolen the next tick and was knocked down for 60 ticks, bypassing the acquisition grace | The keeper dive is its own state (`p.dive_timer`, canonical `p.dive`). It moves like a committed lunge but never runs tackle contact. Saves remain catch-based (pickup) |
 | **R2** | Masks are assembled at the start of the tick. A pass or manual switch that handed control mid-tick let the incoming player's AI button edge register as a human pending action (an unintended steal 3 ticks later with no new press) | An entity whose controlled status changed during this tick's action resolution registers no A/B edges that tick. Outgoing intents were already cleared by `set_controlled`; the next physical press works normally |
-| **R3** | An older pending AI TACKLE resolved against a ball a human pass had just freed. `can_kick_free` ignored the live-pass rules, so the opponent kicked it to its own teammate inside `KICK_GRACE` | One live-pass rule (`pass_blocks`: teammates let the pass through, plus `KICK_GRACE`) is shared by pickup **and** kicks at resolution (`ball.can_kick`). An AI acts on a free ball only with the matching committed intent on its own last touch; a stale TACKLE whiffs with the committed F-08 recovery |
+| **R3** | An older pending AI TACKLE resolved against a ball a human pass had just freed. `can_kick_free` ignored the live-pass rules, so the opponent kicked it to its own teammate inside `KICK_GRACE` | One live-pass rule (`pass_blocks`: teammates let the pass through, plus `KICK_GRACE`) is shared by pickup **and** kicks at resolution (`ball.can_kick`). An AI acts on a free ball only with the matching committed intent on its own last touch; a stale TACKLE whiffs with the committed F-08 recovery. If the AI collected the ball itself while its TACKLE was pending, the tackle cancels instead of becoming an instant pass |
 
-- Regressions: 6 new cases (R1 no-tackle + saves preserved; R2 manual-switch and
+- Regressions: 7 new cases (R1 no-tackle + saves preserved; R2 manual-switch and
   pass handoffs; R3 stale tackle vs a freed pass, plus kick grace / teammate
-  pass-through at resolution). Each failed on `e0f7c95` and passes now.
+  pass-through at resolution; R3 pending tackle vs a ball the AI then collects). The
+  six that pin a defect fail before the fix and pass now; the saves case passes on
+  both and guards against losing keeper saves.
+- The last R3 case was found while re-verifying `a898a27`: a human shot collected by an
+  opponent with a pending TACKLE was kicked away one tick later. It changes no golden
+  and no idle-human soak result (48 seeds), but does change one of the 8 probe matches.
+- Full-match invariant check (40 seeds, randomized human input, ~724k ticks): pending
+  human actions with no physical press 2 → 0; kicks by a non-receiver inside the kick
+  grace 45 → 0; AI kicks of a free ball with a non-matching intent 11 → 0 (`e0f7c95` → now).
 - Canonical v12 → v13 (`p.dive`). **All 16 replays are serialization-only:**
   stripping `p.dive` reproduces each v12 hash exactly for 15. In `g5-setpieces` the
   team-1 keeper is mid-dive on the final tick; folding `dive` back into `slide`
