@@ -16,6 +16,7 @@ local ballart = require("src.render.ball")
 local balldata = require("src.data.ball")
 local font = require("src.render.font")
 local md = require("src.data.match")
+local fxl = require("src.render.fx")
 
 local draw = {}
 
@@ -49,7 +50,7 @@ function draw.boot(elapsed)
   love.graphics.setColor(0.05, 0.05, 0.1)
   love.graphics.rectangle("fill", 0, 0, 256, 240)
   font.printf("GOL4", 0, 96, 256, { 1, 1, 1, 1 })
-  font.printf("NEKKETSU SOCCER", 0, 112, 256, { 1, 0.85, 0.2, 1 })
+  font.printf("STREET CUP", 0, 112, 256, { 1, 0.85, 0.2, 1 })
   font.printf("BOOTING MATCH", 0, 128, 256, { 0.7, 0.9, 1, 1 })
   local dots = math.floor(elapsed * 4) % 4
   font.printf(string.rep(".", dots), 0, 140, 256, { 1, 1, 1, 1 })
@@ -340,8 +341,13 @@ end
 function draw.match(world, alpha)
   local a = draw.effective_alpha(world, alpha)
   local cam = draw.presented_cam(world, alpha)
+  -- G5 rescue feedback (render-only): camera shake on impacts / goals.
+  local sx, sy = fxl.shake_offset(world)
+  love.graphics.push()
+  love.graphics.translate(sx, sy)
   pr.draw_ground(cam)
   pr.draw_markings(cam)
+  fxl.draw_ground(world, cam, function(p) return draw.player_screen_pos(p, cam, a) end)
   for _, e in ipairs(depth.build(world)) do
     if e.kind == "goal_net" then
       pr.draw_goal(cam, e.side, "back")
@@ -353,7 +359,9 @@ function draw.match(world, alpha)
       draw_player(world.players[e.id], cam, a, world.tick)
     end
   end
+  fxl.draw_over(world, cam)
   draw_controlled_marker(world, cam, a)
+  love.graphics.pop()
   draw_hud(world, cam)
 end
 

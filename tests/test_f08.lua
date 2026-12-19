@@ -54,10 +54,13 @@ end
 -- --- contextual gait ----------------------------------------------------------
 case("f08: support AI walks, carrier dashes, keeper walks (contextual gait)", function()
   local w = live_match(1)
-  -- carrier 7 (team2), team1 chaser 3 near it, team1 support 2 far away
+  -- carrier 7 (team2), team1 chaser 3 near it, team1 cover 4 goal-side, team1
+  -- shape player 2 far away. G5 rescue: one presser + one cover defend; the rest
+  -- hold the shape at a jog (the cover may sprint only to recover to its mark).
   for _, p in ipairs(w.players) do
-    if p.id ~= 7 and p.id ~= 3 and p.id ~= 2 then place(p, 60, 200); freeze(w, p) end
+    if p.id ~= 7 and p.id ~= 3 and p.id ~= 2 and p.id ~= 4 then place(p, 60, 200); freeze(w, p) end
   end
+  place(w.players[4], 200, 140) -- second-nearest team1 -> the cover
   local carrier = w.players[7]
   place(carrier, 240, 112)
   ballmod.give(w.ball, 7)
@@ -70,7 +73,10 @@ case("f08: support AI walks, carrier dashes, keeper walks (contextual gait)", fu
   for _ = 1, md.AI_DECIDE_TICKS + 2 do sim.step(w, { 0 }) end
   T.eq(carrier.ai_gait, movement.GAIT_DASH, "carrier attacks at a dash")
   T.eq(w.players[3].ai_gait, movement.GAIT_DASH, "active chaser within radius dashes")
-  T.eq(w.players[2].ai_gait, movement.GAIT_WALK, "off-ball support walks")
+  T.eq(w.players[2].ai_gait, movement.GAIT_WALK, "off-ball shape player walks (jogs)")
+  -- the cover's mark (frozen attackers far away) is > 56 px off: it may sprint to
+  -- recover, but never bursts
+  T.ok(w.players[4].ai_gait <= movement.GAIT_DASH, "cover never bursts")
   T.eq(w.players[6].ai_gait, movement.GAIT_WALK, "keeper positions at a walk")
   T.eq(w.players[12].ai_gait, movement.GAIT_WALK, "keeper positions at a walk")
 end)
@@ -116,8 +122,9 @@ end)
 case("f08: gait governor downshifts an inherited higher gait", function()
   local w = live_match(1)
   for _, p in ipairs(w.players) do
-    if p.id ~= 7 and p.id ~= 3 and p.id ~= 2 then place(p, 60, 200); freeze(w, p) end
+    if p.id ~= 7 and p.id ~= 3 and p.id ~= 2 and p.id ~= 4 then place(p, 60, 200); freeze(w, p) end
   end
+  place(w.players[4], 200, 140) -- the cover (G5 rescue role), so 2 holds the shape
   local carrier = w.players[7]
   place(carrier, 240, 112)
   ballmod.give(w.ball, 7)

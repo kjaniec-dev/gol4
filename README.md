@@ -28,6 +28,16 @@ fullscreen, Esc quits. Short button taps are latched so they always reach the
 simulation. Connect gamepads before starting a match: the player count is
 fixed at match start (full hot-plug/multitap handling is G18).
 
+Match controls (G5 gameplay rescue): the ringed player is yours.
+- **With the ball:** hold a direction + **A** = pass to the teammate in that
+  direction (no-one there: a pass into space for a runner); **B** = shoot (hold
+  up/down to aim high/low, otherwise it goes away from the keeper). Double-tap a
+  direction to sprint.
+- **Receiving:** after your pass, control jumps to the receiver, who runs onto the
+  ball by himself unless you steer him somewhere else.
+- **Defending:** **A** near the carrier = slide tackle; **A** away from the ball =
+  switch to the teammate nearest the ball; **B** = shoulder charge.
+
 ## Layout
 
 ```

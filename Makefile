@@ -4,7 +4,8 @@
 LUA  ?= luajit
 LOVE ?= love
 
-.PHONY: test check lint syntax run smoke shots shots-g5 gif-g5 evidence-g5 gif-tackle evidence-tackle clean
+.PHONY: test check lint syntax run smoke shots shots-g5 gif-g5 evidence-g5 gif-tackle evidence-tackle \
+	probe-rescue moments-rescue clean
 
 ## Run the headless deterministic test suite
 test:
@@ -65,6 +66,15 @@ gif-tackle:
 
 evidence-tackle: gif-tackle
 	python3 tools/make_evidence_tackle.py
+
+## G5 gameplay rescue: playability probe (8 full matches, scripted intentional
+## player) and the headless moment finder for the native evidence capture.
+## Baseline comparison: GOL4_ROOT=<baseline checkout> luajit tools/rescue_probe.lua
+probe-rescue:
+	$(LUA) tools/rescue_probe.lua
+
+moments-rescue:
+	$(LUA) tools/rescue_moments.lua 20261214 4700
 
 clean:
 	rm -rf build
