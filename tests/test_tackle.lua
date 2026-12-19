@@ -12,6 +12,7 @@ local input = require("src.sim.input")
 local fx = require("src.sim.fixed")
 local pitch = require("src.data.pitch")
 local md = require("src.data.match")
+local feel = require("src.data.feel")
 local balldata = require("src.data.ball")
 local ballmod = require("src.sim.ball")
 local matchmod = require("src.sim.match")
@@ -160,7 +161,9 @@ case("tackle: chase from behind, early press connects through the active window"
   T.ok(carrier.down_timer > 0, "fleeing carrier knocked down")
   T.eq(human.slide_timer, 0, "slide ends on contact")
   T.eq(human.vx, 0, "steal stops the lunge")
-  T.eq(human.action_timer, md.SLIDE_RECOVER - 1, "fair recovery after the connect")
+  -- G5 rescue: a successful tackle is rewarded with a SHORT recovery (a whiff
+  -- still costs the full committed slide, asserted elsewhere).
+  T.eq(human.action_timer, feel.STEAL_RECOVER - 1, "short reward recovery after the connect")
   T.ok(dist_px(w.ball.x, w.ball.y, human.x, human.y) <= balldata.FOOT_OFF + 0.01,
     "ball at the tackler's feet")
   T.eq(w.controlled, 1, "control stayed with the tackler")
@@ -328,7 +331,9 @@ case("tackle: no auto-switch while an A/B intent is pending in the combo window"
     if p.id ~= 1 and p.id ~= 2 then place(p, 60, 200); freeze(w, p) end
   end
   local human, mate = w.players[1], w.players[2]
-  place(human, 224, 112)
+  -- G5 rescue: the human is outside SWITCH_KEEP (never auto-switch when close to
+  -- the ball) and the mate is clearly closer, so only the pending intent holds.
+  place(human, 250, 112)
   place(mate, 211, 112)
   freeze(w, mate)
   local b = w.ball
@@ -477,21 +482,28 @@ local function loose_ball_setup(hx, mx)
   return w, human, mate
 end
 case("switch: driving the player makes control sticky (no mid-run yank)", function()
-  -- human 40 px from the ball, mate 25 px: inside the normal hysteresis steal,
-  -- but NOT under half the human's distance (drive ratio 4)
-  local w = loose_ball_setup(240, 225)
+  -- human 40 px from the ball, mate 20 px. G5 rescue ratios: idle needs the mate
+  -- under ~58% of the distance (yes), steering needs under ~45% (no).
+  local w = loose_ball_setup(240, 220)
   sim.step(w, { L }) -- human actively drives toward the ball
   T.eq(w.controlled, 1, "no yank while the human is driving")
   sim.step(w, { 0 }) -- release: normal hysteresis resumes
   T.eq(w.controlled, 2, "released control yields to the nearer teammate")
 end)
-case("switch: the far-yield rule does not fire while driving", function()
-  -- human 80 px away (> SWITCH_FAR 64), mate 70 px: not under half the distance
+case("switch: never to a teammate who is not clearly closer (no far-yield)", function()
+  -- G5 rescue: the F-07 "far-yield" (hand control to anyone nearer once you are
+  -- > 64 px away) is removed by design -- a barely-nearer teammate taking over
+  -- was the main source of surprise switches. Human 80 px, mate 70 px.
   local w = loose_ball_setup(280, 270)
   sim.step(w, { L })
-  T.eq(w.controlled, 1, "far-yield suppressed while driving")
+  T.eq(w.controlled, 1, "no switch while driving")
+  for _ = 1, 40 do sim.step(w, { 0 }) end
+  T.eq(w.controlled, 1, "no switch when idle either: the mate is not clearly closer")
+end)
+case("switch: idle control goes to a clearly closer teammate (G5 rescue)", function()
+  local w = loose_ball_setup(280, 230) -- human 80 px, mate 30 px
   sim.step(w, { 0 })
-  T.eq(w.controlled, 2, "far-yield applies once the human stops driving")
+  T.eq(w.controlled, 2, "a clearly closer teammate takes over")
 end)
 case("switch: control stays with the kicker while their own shot is airborne", function()
   local w = loose_ball_setup(240, 215)
@@ -533,23 +545,32 @@ case("tackle: g5-tackling replay semantics (window steal vs a moving AI carrier)
   local sc = require("tests.replays.tackling")
   local w = sim.from_scenario(sc)
   local tl = input.timeline(sc.ticks, sc.players, sc.events)
-  local slide_tick, steal_tick = nil, nil
+  local press_tick, slide_tick, steal_tick, tackler = nil, nil, nil, nil
   local prev_owner = w.ball.owner
   for t = 1, sc.ticks do
+    local mask = tl[t][1]
+    if not press_tick and t > 66 and mask >= 16 and mask % 32 >= 16 then
+      press_tick, tackler = t, w.controlled
+    end
     sim.step(w, tl[t])
-    local p = w.players[1]
-    if p.slide_timer > 0 and not slide_tick then slide_tick = t end
-    if prev_owner ~= 0 and w.players[prev_owner].team == 2
-        and w.ball.owner == 1 and p.action == balldata.ACTION.SLIDE and not steal_tick then
-      steal_tick = t
+    if tackler then
+      local p = w.players[tackler]
+      if p.slide_timer > 0 and not slide_tick then slide_tick = t end
+      if prev_owner ~= 0 and w.players[prev_owner].team == 2
+          and w.ball.owner == tackler and p.action == balldata.ACTION.SLIDE and not steal_tick then
+        steal_tick = t
+      end
     end
     prev_owner = w.ball.owner
   end
-  T.eq(slide_tick, 200, "the early press commits a slide")
-  T.eq(steal_tick, 203, "the active window connects on a re-check")
-  T.eq(w.ball.owner, 1, "human keeps the stolen ball")
-  T.ok(w.players[9].down_timer > 0, "the fleeing carrier was knocked down")
-  T.eq(w.controlled, 1, "control stable through the attempt")
+  T.eq(press_tick, 195, "the press is the A at tick 195")
+  T.eq(tackler, 3, "control had passed to the nearest defender")
+  T.eq(slide_tick, 198, "the early press commits a slide after the A/B window")
+  T.eq(steal_tick, 199, "the active window connects on a re-check")
+  T.ok(steal_tick > press_tick + balldata.AB_WINDOW, "the steal came from the active window")
+  T.eq(w.ball.owner, tackler, "the tackler keeps the stolen ball")
+  T.ok(w.players[7].down_timer > 0, "the carrier was knocked down")
+  T.eq(w.controlled, tackler, "control stable through the attempt")
 end)
 
 return cases

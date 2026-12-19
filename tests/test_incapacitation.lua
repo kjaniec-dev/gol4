@@ -123,6 +123,10 @@ case("incapacitated: held movement works once recovery completes", function()
   w.ball.x, w.ball.y = w.players[12].x, w.players[12].y
   local p = w.players[1]
   p.down_timer = md.DOWN_TICKS
+  -- G5 rescue: control normally hands over from a downed player at once (see
+  -- the next case). Keep every other team-1 field player down for longer so
+  -- there is nobody to hand to, and the F-01 recovery contract stays testable.
+  for id = 2, 5 do w.players[id].down_timer = 10 * md.DOWN_TICKS end
   local R = input.mask({ "right" })
   for _ = 1, md.DOWN_TICKS + md.GETUP_TICKS + 2 do sim.step(w, { R }) end
   T.eq(p.down_timer, 0)
@@ -131,6 +135,20 @@ case("incapacitated: held movement works once recovery completes", function()
   for _ = 1, 20 do sim.step(w, { R }) end
   T.ok(p.x > x0, "held direction moves the player after recovery")
   T.ok(p.gait >= movement.GAIT_WALK, "gait at least walk after recovery")
+end)
+
+case("incapacitated: control hands over at once from a knocked-down player (G5 rescue)", function()
+  local w = live_match(1)
+  pin_control(w, 1)
+  ballmod.give(w.ball, 12)
+  w.ball.x, w.ball.y = w.players[12].x, w.players[12].y
+  w.players[1].down_timer = md.DOWN_TICKS
+  sim.step(w, { 0 })
+  T.neq(w.controlled, 1, "a downed controlled player does not keep control")
+  local c = w.players[w.controlled]
+  T.eq(c.team, 1)
+  T.ok(not c.is_gk, "never the keeper")
+  T.eq(c.down_timer, 0, "control goes to an able teammate")
 end)
 
 case("incapacitated: knockdown drops the ball (consistent possession loss)", function()

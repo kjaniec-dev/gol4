@@ -1,12 +1,12 @@
--- Team schema + G1 placeholder team. Full 13-team data lands in G13.
--- Team names are factual reference data; colors are original placeholders.
+-- Team schema + G1 placeholder team. Full team data lands in G13.
+-- G5 rescue: the placeholder is an ORIGINAL GOL4 team (no existing game's teams).
 
 local teams = {}
 
 teams.SCHEMA = { "id", "name", "color" }
 
 teams.list = {
-  { id = "nekketsu", name = "Nekketsu", color = { 255, 255, 255 } },
+  { id = "rockets", name = "Riverside Rockets", color = { 90, 165, 240 } },
 }
 
 function teams.validate(t)

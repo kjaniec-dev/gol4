@@ -1,19 +1,12 @@
--- GOL4 deterministic match rosters (G5). Two representative original teams for
--- the first playable match: Nekketsu (human) vs Korea (computer). The full
--- 13-team national database is G13; this is intentionally minimal.
+-- GOL4 deterministic match rosters (G5). Two ORIGINAL teams for the first
+-- playable match: the Riverside Rockets (human) vs the Harbor Hawks (computer).
 --
--- Evidence classes (docs/REFERENCE_SOURCES.md):
---   * Names / numbers / positions / formations are DOCUMENTED-as-transcribed
---     (S2 guide, S4; conflict #5 — in-game RAM is authoritative, verify in G13).
---     Nekketsu default tactic 2-1-2 (S2); Korea tactic 2-1-2 (S2). Six players
---     per side (5 field + 1 GK) is DOCUMENTED (S1/S2).
---   * Attribute VALUES: Nekketsu power/shoot/defense/run are the S2 transcription
---     (DOCUMENTED-as-transcribed, not RAM-verified). Korea's S2 table lists
---     power/defense/run but NOT shoot, so Korea shoot values are PROVISIONAL
---     (ESTIMATED) placeholders. Run ranks feed the G3 speed model; power feeds the
---     minimal G5 shoulder compare. No stat->behavior formula is claimed (G13).
---   * Kit colours are ORIGINAL placeholders (not extracted): Nekketsu white/red,
---     Korea red/white, keepers a distinct green. Distinguishable, G13 may refine.
+-- G5 gameplay rescue: GOL4 is its own retro arcade football game. Team names,
+-- player names, numbers, kits and attribute values here are ORIGINAL GOL4
+-- inventions (evidence class: DESIGN), not transcriptions of any existing game's
+-- teams or characters. Six players per side (5 field + 1 GK) in a 2-1-2 shape.
+-- Run ranks feed the movement model; power feeds the minimal shoulder compare.
+-- The full team database is G13.
 --
 -- Roster order matches src.data.match slots: [MF captain, FW, FW, DF, DF, GK].
 
@@ -23,39 +16,39 @@ local roster = {}
 
 roster.TEAMS = {
   {
-    id = "nekketsu", name = "Nekketsu", short = "NEK",
-    formation = "2-1-2", kit = 1, gk_kit = 3,
+    id = "rockets", name = "Riverside Rockets", short = "RKT",
+    formation = "2-1-2", kit = 5, gk_kit = 3,
     players = {
-      { name = "Kunio", number = 9, role = "MF",
-        attributes = { power = 55, shoot = 21, defense = 25, run_type = "B" } },
-      { name = "Saji", number = 10, role = "FW",
-        attributes = { power = 55, shoot = 27, defense = 15, run_type = "B" } },
-      { name = "Tsunewo", number = 11, role = "FW",
-        attributes = { power = 65, shoot = 21, defense = 20, run_type = "B" } },
-      { name = "Iwakabe", number = 3, role = "DF",
-        attributes = { power = 45, shoot = 24, defense = 20, run_type = "B" } },
-      { name = "Horibata", number = 2, role = "DF",
-        attributes = { power = 60, shoot = 24, defense = 20, run_type = "D" } },
-      { name = "Carlos", number = 12, role = "GK",
-        attributes = { power = 65, shoot = 24, defense = 25, run_type = "D" } },
+      { name = "Mika", number = 8, role = "MF",
+        attributes = { power = 50, shoot = 24, defense = 22, run_type = "B" } },
+      { name = "Jojo", number = 9, role = "FW",
+        attributes = { power = 52, shoot = 27, defense = 14, run_type = "B" } },
+      { name = "Tavi", number = 11, role = "FW",
+        attributes = { power = 58, shoot = 23, defense = 16, run_type = "B" } },
+      { name = "Bram", number = 4, role = "DF",
+        attributes = { power = 48, shoot = 18, defense = 24, run_type = "B" } },
+      { name = "Lino", number = 5, role = "DF",
+        attributes = { power = 56, shoot = 17, defense = 23, run_type = "D" } },
+      { name = "Otto", number = 1, role = "GK",
+        attributes = { power = 62, shoot = 15, defense = 26, run_type = "D" } },
     },
   },
   {
-    id = "korea", name = "Korea", short = "KOR",
-    formation = "2-1-2", kit = 2, gk_kit = 3,
+    id = "hawks", name = "Harbor Hawks", short = "HWK",
+    formation = "2-1-2", kit = 6, gk_kit = 3,
     players = {
-      { name = "Chon-Il", number = 1, role = "MF",
-        attributes = { power = 40, shoot = 18, defense = 30, run_type = "C" } },
-      { name = "Yong-Dok", number = 2, role = "FW",
-        attributes = { power = 35, shoot = 15, defense = 20, run_type = "C" } },
-      { name = "Man-Su", number = 3, role = "FW",
-        attributes = { power = 40, shoot = 18, defense = 20, run_type = "C" } },
-      { name = "Ming-Ho", number = 4, role = "DF",
-        attributes = { power = 20, shoot = 12, defense = 20, run_type = "C" } },
-      { name = "Yong-Su", number = 5, role = "DF",
-        attributes = { power = 50, shoot = 15, defense = 20, run_type = "C" } },
-      { name = "Sun-Chol", number = 1, role = "GK",
-        attributes = { power = 40, shoot = 12, defense = 20, run_type = "C" } },
+      { name = "Sven", number = 6, role = "MF",
+        attributes = { power = 44, shoot = 20, defense = 26, run_type = "C" } },
+      { name = "Pax", number = 7, role = "FW",
+        attributes = { power = 38, shoot = 18, defense = 18, run_type = "C" } },
+      { name = "Remy", number = 10, role = "FW",
+        attributes = { power = 42, shoot = 21, defense = 17, run_type = "C" } },
+      { name = "Duke", number = 3, role = "DF",
+        attributes = { power = 30, shoot = 13, defense = 21, run_type = "C" } },
+      { name = "Nils", number = 2, role = "DF",
+        attributes = { power = 49, shoot = 14, defense = 22, run_type = "C" } },
+      { name = "Ivo", number = 1, role = "GK",
+        attributes = { power = 43, shoot = 12, defense = 21, run_type = "C" } },
     },
   },
 }

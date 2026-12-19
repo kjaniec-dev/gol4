@@ -21,6 +21,7 @@ local balldata = require("src.data.ball")
 local movement = require("src.data.movement")
 local pitch = require("src.data.pitch")
 local matchdata = require("src.data.match")
+local feel = require("src.data.feel")
 
 local ball = {}
 
@@ -275,11 +276,20 @@ end
 -- Height-aware, grounded-only pickup eligibility for one player. G5: the
 -- goalkeeper (p.is_gk) catches with a larger reach/height (only keeper catches,
 -- DOCUMENTED S4; full keeper mechanics G7). Field players use the G4 foot model.
-local function eligible(b, p, tick)
+local function eligible(b, p, tick, pass_to, pass_team)
   if p.down_timer > 0 or p.getup_timer > 0 then return false end -- incapacitated (F-01)
   if p.z ~= 0 or p.vz ~= 0 then return false end -- feet only, no aerial grabs
   local max_z = p.is_gk and matchdata.GK_CATCH_MAX_Z or balldata.PICKUP_MAX_Z
   local radius = p.is_gk and matchdata.GK_CATCH_RADIUS or balldata.PICKUP_RADIUS
+  -- G5 rescue: the intended receiver of a live pass reaches a little further
+  -- (match only; pass_to is 0 in training and outside a live pass).
+  if pass_to ~= 0 and p.id == pass_to and not p.is_gk then radius = feel.RECEIVE_PICKUP end
+  -- G5 rescue: other teammates of the receiver let a live pass run through to
+  -- it (no team-mate "stealing" the pass in the lane). Opponents still intercept.
+  if pass_to ~= 0 and p.id ~= pass_to and pass_team == p.team then return false end
+  if pass_to ~= 0 and p.id ~= pass_to and (tick - b.lock_tick) < feel.KICK_GRACE then
+    return false
+  end
   if b.z > max_z then return false end
   if b.lock_player == p.id and (tick - b.lock_tick) <= balldata.KICK_LOCK then
     return false
@@ -289,11 +299,13 @@ end
 
 -- Resolve pickup of a free ball: nearest eligible player wins; exact distance
 -- ties break by lowest player id (players iterate id-ascending). Deterministic.
-function ball.resolve_pickup(b, players, tick)
+function ball.resolve_pickup(b, players, tick, pass_to)
   if b.owner ~= 0 then return nil end
+  pass_to = pass_to or 0
+  local pass_team = (pass_to ~= 0 and players[pass_to]) and players[pass_to].team or -1
   local best, best_d2 = nil, nil
   for _, p in ipairs(players) do
-    if eligible(b, p, tick) then
+    if eligible(b, p, tick, pass_to, pass_team) then
       local d2 = ball.dist2(b.x, b.y, p.x, p.y)
       if not best or d2 < best_d2 then
         best, best_d2 = p, d2
@@ -393,5 +405,51 @@ function ball.step_held(b, p, _tick)
   end
   return false
 end
+
+-- G5 rescue: MATCH-mode dribble (src/data/feel.lua; training keeps the G4
+-- step_held above, byte-identical). The ball stays under control while
+-- turning: it swings around the feet at BALL_FOLLOW px/tick toward a lead point
+-- in the facing direction instead of popping loose. The touch cycle pushes the
+-- lead out to TOUCH_LEAD and lets it shrink back to FOOT_LEAD, so the dribble
+-- still reads as touches. Control is lost only to tackles / knockdowns / kicks.
+function ball.step_held_match(b, p, tick)
+  b.px, b.py, b.pz = b.x, b.y, b.z
+  if p.z > 0 or p.vz ~= 0 then
+    return ball.step_held(b, p, tick) -- jump WITH ball: unchanged carry
+  end
+  b.z, b.vz = 0, 0
+  local moving = (p.vx ~= 0 or p.vy ~= 0)
+  local lead = feel.FOOT_LEAD
+  if moving then
+    local gait = p.gait >= movement.GAIT_WALK and p.gait or movement.GAIT_WALK
+    local period = feel.TOUCH_PERIOD[gait] or feel.TOUCH_PERIOD[1]
+    b.touch_timer = b.touch_timer - 1
+    if b.touch_timer <= 0 or b.touch_timer > period then
+      b.touch_timer = period
+      b.last_touch = p.id
+    end
+    -- the lead shrinks linearly from TOUCH_LEAD (just touched) to FOOT_LEAD
+    lead = feel.FOOT_LEAD + math.floor((feel.TOUCH_LEAD - feel.FOOT_LEAD) * b.touch_timer / period)
+  else
+    b.touch_timer = 0
+  end
+  local dx, dy = balldata.face_dir(p.face)
+  local reach = lead * fx.SCALE
+  if dx ~= 0 and dy ~= 0 then reach = fx.mul(reach, balldata.DIAG_LEAD) end
+  -- offset of the ball from the feet (last tick), swung toward the target offset
+  local rx, ry = b.x - p.px, b.y - p.py
+  local step = feel.BALL_FOLLOW * fx.SCALE
+  rx = movement.approach(rx, dx * reach, step)
+  ry = movement.approach(ry, dy * reach, step)
+  local nx, ny = p.x + rx, p.y + ry
+  b.vx, b.vy = nx - b.x, ny - b.y
+  b.x, b.y = nx, ny
+  clamp_held(b)
+  b.state = balldata.STATE.HELD
+  return false
+end
+
+-- exported for the pickup-rule regressions (tests/test_rescue.lua)
+ball.eligible = eligible
 
 return ball
